@@ -1,0 +1,13 @@
+{
+  "name": "autoui",
+  "version": "1.0.0",
+  "description": "Accessibility based phone control: dump screen, click, input, back, home, launch app",
+  "main": "index.js",
+  "files": ["android", "index.js"],
+  "license": "MIT",
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  }
+}

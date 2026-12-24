@@ -1,0 +1,13 @@
+{
+  "name": "notify-io",
+  "version": "1.0.0",
+  "description": "Chat message banner notifications",
+  "main": "index.js",
+  "files": ["android", "index.js"],
+  "license": "MIT",
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  }
+}

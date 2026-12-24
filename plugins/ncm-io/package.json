@@ -1,0 +1,13 @@
+{
+  "name": "ncm-io",
+  "version": "1.0.0",
+  "description": "Minimal native bridge for netease cloud music (search / lyric / play url)",
+  "main": "index.js",
+  "files": ["android", "index.js"],
+  "license": "MIT",
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  }
+}

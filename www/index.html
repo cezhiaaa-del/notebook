@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>手账</title>
+<script>window.__t0=Date.now();try{var _m=localStorage.getItem("nb.mode")==="night";document.documentElement.setAttribute("data-boot",_m?"night":"day");}catch(e){}</script>
+<style>
+#bootwrap{position:fixed;left:0;top:0;right:0;bottom:0;z-index:99999;background:#f6f4f1;display:flex;align-items:center;justify-content:center;transition:opacity .28s ease}
+html[data-boot="night"] #bootwrap{background:#17140f}
+#bootwrap.gone{opacity:0;pointer-events:none}
+#bootwrap .bin{display:flex;flex-direction:column;align-items:center;gap:16px}
+#bootwrap .bmark{font-size:15px;letter-spacing:.42em;color:#8a8078;text-indent:.42em;font-family:"Noto Serif SC",serif}
+html[data-boot="night"] #bootwrap .bmark{color:#6d6459}
+#bootwrap .bdots{display:flex;gap:7px}
+#bootwrap .bdots i{width:5px;height:5px;border-radius:50%;background:#c3b8ab;animation:bpulse 1.25s ease-in-out infinite}
+html[data-boot="night"] #bootwrap .bdots i{background:#5c5348}
+#bootwrap .bdots i:nth-child(2){animation-delay:.18s}
+#bootwrap .bdots i:nth-child(3){animation-delay:.36s}
+@keyframes bpulse{0%,100%{opacity:.25;transform:scale(.85)}45%{opacity:1;transform:scale(1)}}
+</style>
+<style>
+:root{--desk:#f6f4f1;--ui:#3a342d;--ui2:#6a625a}
+body.night{--desk:#17140f;--ui:#e9dfcd;--ui2:#a89f90}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--desk);color:var(--ui);font:16px/1.7 "Noto Serif SC","Songti SC",serif;padding:36px 0 16px;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;padding:8px 12px;cursor:pointer}
+#app{height:100%;display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}
+.bar h1{font-size:18px;font-weight:600;letter-spacing:.1em}
+.bar .act{display:flex;align-items:center;gap:2px}
+.ts{position:fixed;left:50%;bottom:102px;transform:translateX(-50%) translateY(10px);z-index:20;max-width:82vw;padding:10px 18px;border-radius:6px;background:rgba(28,24,19,.93);color:#f3ece0;font-size:14px;letter-spacing:.05em;line-height:1.5;text-align:center;opacity:0;transition:opacity .22s ease,transform .22s ease;pointer-events:none;box-shadow:0 8px 22px rgba(0,0,0,.3)}
+.ts.on{opacity:1;transform:translateX(-50%) translateY(0)}
+pre.code .token.comment,pre.code .token.prolog,pre.code .token.doctype,pre.code .token.cdata{color:#8a9a7b;font-style:italic}
+pre.code .token.punctuation{color:#8a8078}
+pre.code .token.property,pre.code .token.tag,pre.code .token.constant,pre.code .token.symbol,pre.code .token.deleted{color:#a9543f}
+pre.code .token.boolean,pre.code .token.number{color:#8a6ba0}
+pre.code .token.selector,pre.code .token.attr-name,pre.code .token.string,pre.code .token.char,pre.code .token.builtin,pre.code .token.inserted{color:#b0603a}
+pre.code .token.operator,pre.code .token.entity,pre.code .token.url{color:#7a8a5a}
+pre.code .token.atrule,pre.code .token.attr-value,pre.code .token.keyword{color:#a9543f;font-weight:600}
+pre.code .token.function,pre.code .token.class-name{color:#3a6b9a}
+pre.code .token.regex,pre.code .token.important,pre.code .token.variable{color:#b0603a}
+body.night pre.code .token.comment,body.night pre.code .token.prolog,body.night pre.code .token.doctype,body.night pre.code .token.cdata{color:#7a8a6b}
+body.night pre.code .token.punctuation{color:#a89f90}
+body.night pre.code .token.property,body.night pre.code .token.tag,body.night pre.code .token.constant,body.night pre.code .token.symbol,body.night pre.code .token.deleted{color:#e08a6a}
+body.night pre.code .token.boolean,body.night pre.code .token.number{color:#c0a0d0}
+body.night pre.code .token.selector,body.night pre.code .token.attr-name,body.night pre.code .token.string,body.night pre.code .token.char,body.night pre.code .token.builtin,body.night pre.code .token.inserted{color:#d8a878}
+body.night pre.code .token.operator,body.night pre.code .token.entity,body.night pre.code .token.url{color:#9ab07a}
+body.night pre.code .token.atrule,body.night pre.code .token.attr-value,body.night pre.code .token.keyword{color:#e08a6a;font-weight:600}
+body.night pre.code .token.function,body.night pre.code .token.class-name{color:#7ab0d8}
+body.night pre.code .token.regex,body.night pre.code .token.important,body.night pre.code .token.variable{color:#d8a878}
+</style></head><body>
+<div id="bootwrap"><div class="bin"><div class="bmark">LUNELAY</div><div class="bdots"><i></i><i></i><i></i></div></div></div>
+<script>
+window.onerror=function(m,s,l,c,e){
+  var a=document.getElementById('app');if(!a)return;
+  var d=document.createElement('div');
+  d.style.cssText='position:fixed;inset:0;z-index:99;padding:22px;background:#faf7f2;color:#a9543f;font:13px/1.75 monospace;overflow:auto;white-space:pre-wrap';
+  d.textContent='启动失败\n'+m+'\n'+s+':'+l+':'+c+'\n'+((e&&e.stack)||'').slice(0,1400);
+  document.body.appendChild(d);
+};
+window.addEventListener('unhandledrejection',function(v){
+  var a=document.getElementById('app');if(!a)return;
+  var d=document.createElement('div');
+  d.style.cssText='position:fixed;inset:0;z-index:99;padding:22px;background:#faf7f2;color:#a9543f;font:13px/1.75 monospace;overflow:auto;white-space:pre-wrap';
+  var r=v.reason;
+  d.textContent='异步失败\n'+((r&&r.stack)||String(r)).slice(0,1400);
+  document.body.appendChild(d);
+});
+</script>
+<script>
+(function () {
+  var vv = window.visualViewport;
+  function fit() {
+    var a = document.getElementById("app");
+    if (!a) return;
+    var st = a.style;
+    st.position = "fixed";
+    st.left = "0";
+    st.right = "0";
+    st.boxSizing = "border-box";
+    st.paddingTop = "36px";
+    st.paddingBottom = "16px";
+    st.top = (vv ? vv.offsetTop : 0) + "px";
+    st.height = (vv ? vv.height : window.innerHeight) + "px";
+    if (window.scrollY || document.documentElement.scrollTop) window.scrollTo(0, 0);
+  }
+  function later() { fit(); setTimeout(fit, 80); setTimeout(fit, 300); }
+  if (vv) { vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit); }
+  window.addEventListener("resize", fit);
+  document.addEventListener("focusin", later);
+  document.addEventListener("focusout", later);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fit); else fit();
+})();
+</script>
+<div id="app"></div>
+
+<script>
+/* chat-bg.js — 聊天背景：从手机里选一张图，调遮罩浓度（独立 IIFE，只暴露 window.ChatBg）
+ * 图片在浏览器里压到最长边 1600px、JPEG 82% 再保存，存在应用私有目录 chat/bg.json，不会占很多空间。
+ *
+ * 接入只要 5 处，见「背景接入.txt」：
+ *   ChatBg.load()                 mount() 里读取（返回 Promise）
+ *   ChatBg.apply(root)            chat() 画完页面后调用
+ *   ChatBg.clear(root)            离开聊天页（去书桌 / 进设置）之前调用
+ *   ChatBg.settingsHtml()         放进设置页表单里
+ *   ChatBg.bindSettings(root)     设置页 innerHTML 写完之后调用
+ */
+(function () {
+  "use strict";
+  var FS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
+  function rd(p) {
+    if (FS) return FS.readFile({ path: p, directory: "DATA", encoding: "utf8" }).then(function (r) { return r.data; }, function () { return null; });
+    try { return Promise.resolve(localStorage.getItem(p)); } catch (e) { return Promise.resolve(null); }
+  }
+  function wr(p, s) {
+    if (FS) return FS.writeFile({ path: p, data: s, directory: "DATA", encoding: "utf8", recursive: true });
+    try { localStorage.setItem(p, s); } catch (e) {}
+    return Promise.resolve();
+  }
+  var FILE = "chat/bg.json";
+  var BG = { data: "", dim: 55 };
+
+  function css() {
+    if (document.getElementById("chatbg-css")) return;
+    var s = document.createElement("style");
+    s.id = "chatbg-css";
+    s.textContent =
+      "#app.has-bg .cl{background:transparent;background-image:none}" +
+      "#app.has-bg .cbar,#app.has-bg .ci{background:var(--ovbar)}" +
+      ".bgrow{display:flex;gap:14px;align-items:center;margin-top:6px}" +
+      ".bgpv{flex:none;width:84px;height:56px;border:1px solid var(--line);border-radius:4px;background:var(--paper2) center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--soft)}" +
+      ".bgbt{display:flex;flex-direction:column;gap:8px}" +
+      ".bgbt button{padding:7px 14px;border:1px solid var(--accent);border-radius:4px;color:var(--accent);font-size:13px;letter-spacing:.06em}" +
+      ".cf input[type=range]{border:0;padding:0;accent-color:var(--accent)}";
+    document.head.appendChild(s);
+  }
+
+  function load() {
+    css();
+    return rd(FILE).then(function (s) {
+      try {
+        var d = JSON.parse(s);
+        if (d && typeof d === "object") BG = { data: typeof d.data === "string" ? d.data : "", dim: typeof d.dim === "number" ? d.dim : 55 };
+      } catch (e) {}
+    });
+  }
+  function save() { return wr(FILE, JSON.stringify(BG)); }
+
+  function apply(root) {
+    if (!BG.data) return clear(root);
+    var night = document.body.classList.contains("night");
+    var c = night ? "36,31,25" : "250,247,242", a = BG.dim / 100;
+    root.style.setProperty("--ov", "rgba(" + c + "," + a + ")");
+    root.style.setProperty("--ovbar", "rgba(" + c + "," + Math.min(0.92, a + 0.2) + ")");
+    root.style.backgroundImage = 'linear-gradient(var(--ov),var(--ov)),url("' + BG.data + '")';
+    root.style.backgroundSize = "cover";
+    root.style.backgroundPosition = "center";
+    root.style.backgroundRepeat = "no-repeat";
+    root.classList.add("has-bg");
+  }
+  function clear(root) {
+    root.style.backgroundImage = "";
+    root.classList.remove("has-bg");
+  }
+
+  function compress(file, cb) {
+    var fr = new FileReader();
+    fr.onerror = function () { cb(null); };
+    fr.onload = function () {
+      var img = new Image();
+      img.onerror = function () { cb(null); };
+      img.onload = function () {
+        var r = Math.min(1, 1600 / Math.max(img.width, img.height));
+        var w = Math.max(1, Math.round(img.width * r)), h = Math.max(1, Math.round(img.height * r));
+        var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+        cv.getContext("2d").drawImage(img, 0, 0, w, h);
+        cb(cv.toDataURL("image/jpeg", 0.82));
+      };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  }
+
+  function settingsHtml() {
+    return '<label>聊天背景</label><div class="bgrow"><div id="bgpv" class="bgpv"></div>' +
+      '<div class="bgbt"><button id="bgpick" type="button">选择图片</button><button id="bgclr" type="button">恢复默认</button></div></div>' +
+      '<input id="bgf" type="file" accept="image/*" hidden>' +
+      '<label>遮罩浓度（越高，字越清楚）</label><input id="bgdim" type="range" min="0" max="90" value="' + BG.dim + '">';
+  }
+  function bindSettings(root) {
+    var pv = root.querySelector("#bgpv"), f = root.querySelector("#bgf"), dim = root.querySelector("#bgdim");
+    if (!pv) return;
+    function draw() {
+      if (BG.data) { pv.style.backgroundImage = 'url("' + BG.data + '")'; pv.textContent = ""; }
+      else { pv.style.backgroundImage = ""; pv.textContent = "默认纸张"; }
+    }
+    draw();
+    root.querySelector("#bgpick").onclick = function () { f.click(); };
+    f.onchange = function () {
+      var file = f.files && f.files[0]; if (!file) return;
+      compress(file, function (url) {
+        if (!url) { pv.textContent = "这张图读不出来"; return; }
+        BG.data = url; draw(); save();
+      });
+      f.value = "";
+    };
+    root.querySelector("#bgclr").onclick = function () { BG.data = ""; draw(); save(); };
+    dim.onchange = function () { BG.dim = +dim.value; save(); };
+  }
+
+  window.ChatBg = { load: load, apply: apply, clear: clear, settingsHtml: settingsHtml, bindSettings: bindSettings };
+})();
+
+</script>
+<script src="fixui.js" defer></script>
+<script src="prism.js" defer></script>
+<script src="voice.js" defer></script>
+<script src="tts.js" defer></script>
+<script src="vision.js" defer></script>
+<script src="tone.js" defer></script>
+<script src="call.js" defer></script>
+<script src="notify.js" defer></script>
+<script src="chat.js" defer></script>
+<script src="memory.js" defer></script>
+<script src="autoui.js" defer></script>
+<script src="whale.js" defer></script>
+<script src="whalecall.js" defer></script>
+<script src="onboard.js" defer></script>
+<script src="chat-sfx.js" defer></script>
+<script src="music.js" defer></script>
+<script src="chat-extras.js" defer></script>
+<script src="boot.js" defer></script></body></html>

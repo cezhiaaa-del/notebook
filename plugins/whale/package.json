@@ -1,0 +1,13 @@
+{
+  "name": "whale",
+  "version": "1.0.0",
+  "description": "Floating pixel whale overlay: 5 states, draggable, snap to edge, tap and long-press events",
+  "main": "index.js",
+  "files": ["android", "index.js"],
+  "license": "MIT",
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  }
+}

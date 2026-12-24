@@ -1,0 +1,13 @@
+{
+  "name": "voice-stream",
+  "version": "1.0.0",
+  "description": "Native WebSocket bridge for Lunelay (streaming ASR/TTS)",
+  "main": "index.js",
+  "files": ["android", "index.js"],
+  "license": "MIT",
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "notebook-shell",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/cli": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/filesystem": "^7.0.0",
+    "@capacitor/share": "^7.0.0",
+    "voice-stream": "file:plugins/voice-stream",
+    "@capacitor/splash-screen": "^7.0.0",
+    "his-browser": "file:plugins/his-browser",
+    "avatar-io": "file:plugins/avatar-io",
+    "ncm-io": "file:plugins/ncm-io",
+    "autoui": "file:plugins/autoui",
+    "whale": "file:plugins/whale",
+    "notify-io": "file:plugins/notify-io"
+  },
+  "overrides": {
+    "bare-fs": "4.9.0"
+  }
+}

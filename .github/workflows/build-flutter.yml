@@ -1,0 +1,71 @@
+name: Build Flutter hybrid debug APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'flutter_app/**'
+      - '.github/workflows/build-flutter.yml'
+      - 'www/**'
+      - 'ci/**'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Prepare Flutter project
+        run: |
+          flutter --version
+          flutter create --org com.feather --project-name notebook --platforms=android flutter_build
+          cp flutter_app/pubspec.yaml flutter_build/pubspec.yaml
+          rm -rf flutter_build/lib
+          cp -r flutter_app/lib flutter_build/lib
+          mkdir -p flutter_build/assets
+          cp -r www flutter_build/assets/www
+          python3 flutter_app/tools/inject_shim.py flutter_build/assets/www/index.html flutter_app/web_shim.js
+          mkdir -p flutter_build/android/app/src/main/kotlin/com/feather/notebook
+          cp flutter_app/android_override/MainActivity.kt flutter_build/android/app/src/main/kotlin/com/feather/notebook/MainActivity.kt
+          cp flutter_app/android_override/LunelayAccessibilityService.kt flutter_build/android/app/src/main/kotlin/com/feather/notebook/LunelayAccessibilityService.kt
+          cp ci/pinned-debug.keystore flutter_build/android/app/pinned-debug.keystore
+          python3 flutter_app/tools/patch_build.py flutter_build
+          echo '--- applicationId / signing ---'
+          grep -n 'applicationId\|namespace\|pinned-debug' flutter_build/android/app/build.gradle.kts || true
+          grep -n 'applicationId\|namespace\|pinned-debug' flutter_build/android/app/build.gradle || true
+
+      - name: Flutter pub get
+        working-directory: flutter_build
+        run: flutter pub get
+
+      - name: Build debug APK
+        working-directory: flutter_build
+        run: |
+          CODE=$(date +%s)
+          echo "Flutter versionCode=$CODE"
+          flutter build apk --debug --target-platform android-arm64 --build-name=2.0.0 --build-number=$CODE
+
+      - name: Show APK info
+        run: |
+          ls -lh flutter_build/build/app/outputs/flutter-apk/app-debug.apk
+          sha256sum flutter_build/build/app/outputs/flutter-apk/app-debug.apk
+
+      - name: Release APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: fl-${{ github.run_number }}
+          name: Lunelay Flutter ${{ github.run_number }}
+          files: flutter_build/build/app/outputs/flutter-apk/app-debug.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

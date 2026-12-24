@@ -1,0 +1,13 @@
+{
+  "name": "avatar-io",
+  "version": "1.0.0",
+  "description": "Native avatar picker: system photo picker + decode (HEIC/JPG/PNG) + 512px jpg cache + library",
+  "main": "index.js",
+  "files": ["android", "index.js"],
+  "license": "MIT",
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  }
+}

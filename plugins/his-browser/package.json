@@ -1,0 +1,13 @@
+{
+  "name": "his-browser",
+  "version": "1.0.0",
+  "description": "Native in-app WebView for Lunelay (login + page reading)",
+  "main": "index.js",
+  "files": ["android", "index.js"],
+  "license": "MIT",
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  }
+}
