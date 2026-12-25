@@ -1,0 +1,66 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/services.dart';
+
+/// 桌面小组件状态卡数据源：状态来自应用真实在做的事。
+class WidgetState {
+  static const MethodChannel _ch = MethodChannel('lunelay/native');
+  static String? _dir;
+  static String _name = 'Lunelay';
+  static String _text = '点一下，回到对话';
+  static String _msgTime = '';
+  static String _status = '在线';
+  static String _kind = 'online';
+  static int _statusTime = DateTime.now().millisecondsSinceEpoch;
+
+  static void attach(String chatDir) {
+    _dir = chatDir;
+  }
+
+  static Future<void> _write() async {
+    final d = _dir;
+    if (d == null) return;
+    try {
+      await File('$d/widget.json').writeAsString(
+        jsonEncode(<String, dynamic>{
+          'name': _name,
+          'text': _text,
+          'time': _msgTime,
+          'status': _status,
+          'kind': _kind,
+          'statusTime': _statusTime,
+        }),
+        flush: true,
+      );
+    } catch (_) {}
+    try {
+      await _ch.invokeMethod('updateWidget');
+    } catch (_) {}
+  }
+
+  /// 有新消息时更新名字 / 最后一条消息。
+  static Future<void> setMessage(String name, String text, String time) async {
+    _name = name;
+    _text = text;
+    _msgTime = time;
+    await _write();
+  }
+
+  /// kind: online（绿）/ busy（黄）/ offline（灰）
+  static Future<void> setStatus(String status, String kind) async {
+    _status = status;
+    _kind = kind;
+    _statusTime = DateTime.now().millisecondsSinceEpoch;
+    await _write();
+  }
+
+  static Future<void> goOnline() => setStatus('在线', 'online');
+
+  /// 应用退到后台：显示「xx:xx 在线过」。
+  static Future<void> goOffline() async {
+    _status = '在线';
+    _kind = 'offline';
+    _statusTime = DateTime.now().millisecondsSinceEpoch;
+    await _write();
+  }
+}

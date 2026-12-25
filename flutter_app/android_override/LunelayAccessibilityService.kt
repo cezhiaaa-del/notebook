@@ -150,36 +150,90 @@ class LunelayWidgetProvider : AppWidgetProvider() {
             val rv = RemoteViews(context.packageName, R.layout.widget_lunelay)
             var name = "Lunelay"
             var text = "点一下，回到对话"
-            var time = ""
+            var status = "在线"
+            var kind = "online"
+            var statusTime = 0L
             try {
                 val f = File(context.filesDir, "chat/widget.json")
                 if (f.exists()) {
                     val j = JSONObject(f.readText())
                     name = j.optString("name", name)
                     text = j.optString("text", text)
-                    time = j.optString("time", "")
+                    status = j.optString("status", status)
+                    kind = j.optString("kind", kind)
+                    statusTime = j.optLong("statusTime", 0L)
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "read " + e)
             }
+            var showStatus = status
+            if (kind == "offline") {
+                val cal = java.util.Calendar.getInstance()
+                if (statusTime > 0L) cal.timeInMillis = statusTime
+                val hh = String.format("%02d:%02d", cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE))
+                showStatus = hh + " " + status + "过"
+            }
             rv.setTextViewText(R.id.widget_name, name)
+            rv.setTextViewText(R.id.widget_status, showStatus)
             rv.setTextViewText(R.id.widget_text, text)
-            rv.setTextViewText(R.id.widget_time, time)
+            rv.setTextViewText(R.id.widget_dot, "●")
+            val dotColor = when (kind) {
+                "online" -> "#4CD964"
+                "busy" -> "#FFC53D"
+                else -> "#9A9A9A"
+            }
+            try {
+                rv.setTextColor(R.id.widget_dot, android.graphics.Color.parseColor(dotColor))
+            } catch (e: Exception) {
+            }
             try {
                 val af = File(context.filesDir, "chat/widget_avatar.png")
                 if (af.exists()) {
-                    val bm = android.graphics.BitmapFactory.decodeFile(af.absolutePath)
-                    if (bm != null) {
-                        val side = Math.min(bm.width, bm.height)
+                    val bm0 = android.graphics.BitmapFactory.decodeFile(af.absolutePath)
+                    if (bm0 != null) {
+                        val bm = bm0.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+                        val bw = bm.width
+                        val bh = bm.height
+                        val pix = IntArray(bw * bh)
+                        bm.getPixels(pix, 0, bw, 0, 0, bw, bh)
+                        var minX = bw
+                        var minY = bh
+                        var maxX = -1
+                        var maxY = -1
+                        for (y in 0 until bh) {
+                            val off = y * bw
+                            for (x in 0 until bw) {
+                                val c = pix[off + x]
+                                val r = (c shr 16) and 255
+                                val g = (c shr 8) and 255
+                                val b = c and 255
+                                if (r < 232 || g < 232 || b < 232) {
+                                    if (x < minX) minX = x
+                                    if (x > maxX) maxX = x
+                                    if (y < minY) minY = y
+                                    if (y > maxY) maxY = y
+                                }
+                            }
+                        }
                         val size = 128
                         val out = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
                         val cv = android.graphics.Canvas(out)
                         val pt = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
                         val sh = android.graphics.BitmapShader(bm, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
                         val mx = android.graphics.Matrix()
-                        val sc = size.toFloat() / side
-                        mx.setScale(sc, sc)
-                        mx.postTranslate(-(bm.width - side) * sc / 2f, -(bm.height - side) * sc / 2f)
+                        if (maxX >= minX) {
+                            val cx = (minX + maxX) / 2f
+                            val cy = (minY + maxY) / 2f
+                            val sside = Math.max(maxX - minX + 1, maxY - minY + 1).toFloat()
+                            val sc = size / (sside * 1.05f)
+                            mx.setScale(sc, sc)
+                            mx.postTranslate(size / 2f - cx * sc, size / 2f - cy * sc)
+                        } else {
+                            val side = Math.min(bw, bh)
+                            val sc = size.toFloat() / side
+                            mx.setScale(sc, sc)
+                            mx.postTranslate(-(bw - side) * sc / 2f, -(bh - side) * sc / 2f)
+                        }
                         sh.setLocalMatrix(mx)
                         pt.shader = sh
                         cv.drawCircle(size / 2f, size / 2f, size / 2f, pt)

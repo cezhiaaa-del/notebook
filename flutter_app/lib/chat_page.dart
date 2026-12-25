@@ -14,6 +14,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
 import 'chat_api.dart';
 import 'chat_store.dart';
+import 'widget_state.dart';
 import 'env.dart';
 import 'memory_repo.dart';
 import 'chat_view.dart';
@@ -91,6 +92,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     if (st == AppLifecycleState.resumed) {
       unawaited(NotifyService.cancel());
       unawaited(_syncProactive());
+      unawaited(WidgetState.goOnline());
+    } else if (st == AppLifecycleState.paused) {
+      unawaited(WidgetState.goOffline());
     }
   }
 
@@ -770,6 +774,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       _busy = true;
       _error = null;
     });
+    unawaited(WidgetState.setStatus('正在回你…', 'busy'));
     _jumpToBottom();
     final snapshot = _store.history.sublist(0, _store.history.length - 1);
     if (proactivePrompt != null) {
@@ -872,6 +877,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       _paintTimer = null;
       _live = null;
       _busy = false;
+      unawaited(WidgetState.goOnline());
       if (mounted) setState(() {});
       if (_nearBottom) _scrollToBottom();
       if (_pendingReply) {

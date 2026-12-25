@@ -10,6 +10,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'chat_store.dart';
 import 'lrc.dart';
 import 'music_store.dart';
+import 'widget_state.dart';
 import 'theme.dart';
 
 /// 音乐播放页：对齐旧页面 music.js 的监听 / 进度 / 逐句轮播 / 播放模式 / 音乐库
@@ -110,9 +111,22 @@ class _MusicPageState extends State<MusicPage> {
     _cSub = _player.onPlayerComplete.listen((_) => _onComplete());
     _sSub = _player.onPlayerStateChanged.listen((st) {
       if (mounted) setState(() => _playing = st == PlayerState.playing);
+      _syncWidgetStatus();
     });
   }
 
+  String _nowName() {
+    if (_idx >= 0 && _idx < _pl.length) return (_pl[_idx]['name'] ?? '').toString();
+    return '';
+  }
+  void _syncWidgetStatus() {
+    if (_playing) {
+      final n = _nowName();
+      unawaited(WidgetState.setStatus(n.isEmpty ? '在听歌' : '在听《$n》', 'busy'));
+    } else {
+      unawaited(WidgetState.goOnline());
+    }
+  }
   Future<void> _onComplete() async {
     if (_sleepAfterSong) {
       _sleepAfterSong = false;
@@ -269,8 +283,10 @@ class _MusicPageState extends State<MusicPage> {
         await _player.play(DeviceFileSource(url));
       }
       if (mounted) setState(() => _playing = true);
+      _syncWidgetStatus();
     } catch (_) {
       if (mounted) setState(() => _playing = false);
+      _syncWidgetStatus();
     }
   }
 
@@ -331,9 +347,11 @@ class _MusicPageState extends State<MusicPage> {
     if (_playing) {
       await _player.pause();
       if (mounted) setState(() => _playing = false);
+      _syncWidgetStatus();
     } else {
       await _player.resume();
       if (mounted) setState(() => _playing = true);
+      _syncWidgetStatus();
     }
   }
 
@@ -369,6 +387,7 @@ class _MusicPageState extends State<MusicPage> {
     _say.dispose();
     _scroll.dispose();
     _player.dispose();
+    unawaited(WidgetState.goOnline());
     super.dispose();
   }
 

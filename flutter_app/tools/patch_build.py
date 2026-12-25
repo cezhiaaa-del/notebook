@@ -204,80 +204,15 @@ if 'LunelayWidgetProvider' not in s:
     if '</application>' in s:
         s = s.replace('</application>', rec + '    </application>', 1)
 _w = os.path.join(android, 'app', 'src', 'main', 'res')
-os.makedirs(os.path.join(_w, 'layout'), exist_ok=True)
-os.makedirs(os.path.join(_w, 'xml'), exist_ok=True)
-os.makedirs(os.path.join(_w, 'drawable'), exist_ok=True)
-open(os.path.join(_w, 'layout', 'widget_lunelay.xml'), 'w', encoding='utf-8').write(
-    '<?xml version="1.0" encoding="utf-8"?>\n'
-    '<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"\n'
-    '    android:id="@+id/widget_root"\n'
-    '    android:layout_width="match_parent"\n'
-    '    android:layout_height="match_parent"\n'
-    '    android:orientation="vertical"\n'
-    '    android:background="@drawable/widget_bg"\n'
-    '    android:gravity="center_vertical"\n'
-    '    android:paddingLeft="18dp"\n'
-    '    android:paddingRight="18dp"\n'
-    '    android:paddingTop="14dp"\n'
-    '    android:paddingBottom="14dp">\n'
-    '    <LinearLayout\n'
-    '        android:layout_width="match_parent"\n'
-    '        android:layout_height="wrap_content"\n'
-    '        android:orientation="horizontal"\n'
-    '        android:gravity="center_vertical">\n'
-    '        <ImageView android:id="@+id/widget_avatar"\n'
-    '            android:layout_width="26dp"\n'
-    '            android:layout_height="26dp"\n'
-    '            android:scaleType="centerCrop"\n'
-    '            android:contentDescription="头像" />\n'
-    '        <TextView android:id="@+id/widget_name"\n'
-    '            android:layout_width="0dp"\n'
-    '            android:layout_height="wrap_content"\n'
-    '            android:layout_weight="1"\n'
-    '            android:layout_marginStart="8dp"\n'
-    '            android:text="Lunelay"\n'
-    '            android:textSize="12sp"\n'
-    '            android:textColor="#C7C7C7"\n'
-    '            android:singleLine="true"\n'
-    '            android:ellipsize="end" />\n'
-    '        <TextView android:id="@+id/widget_time"\n'
-    '            android:layout_width="wrap_content"\n'
-    '            android:layout_height="wrap_content"\n'
-    '            android:layout_marginStart="8dp"\n'
-    '            android:textSize="12sp"\n'
-    '            android:textColor="#C7C7C7" />\n'
-    '    </LinearLayout>\n'
-    '    <TextView android:id="@+id/widget_text"\n'
-    '        android:layout_width="match_parent"\n'
-    '        android:layout_height="wrap_content"\n'
-    '        android:layout_marginTop="8dp"\n'
-    '        android:text="点一下，回到对话"\n'
-    '        android:textSize="15sp"\n'
-    '        android:textColor="#FFFFFFFF"\n'
-    '        android:lineSpacingExtra="2dp"\n'
-    '        android:maxLines="3"\n'
-    '        android:ellipsize="end" />\n'
-    '</LinearLayout>\n')
-open(os.path.join(_w, 'drawable', 'widget_bg.xml'), 'w', encoding='utf-8').write(
-    '<?xml version="1.0" encoding="utf-8"?>\n'
-    '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n'
-    '    <solid android:color="#99161616" />\n'
-    '    <corners android:radius="24dp" />\n'
-    '    <stroke android:width="1dp" android:color="#26FFFFFF" />\n'
-    '</shape>\n')
-open(os.path.join(_w, 'xml', 'widget_info.xml'), 'w', encoding='utf-8').write(
-    '<?xml version="1.0" encoding="utf-8"?>\n'
-    '<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"\n'
-    '    android:minWidth="250dp"\n'
-    '    android:minHeight="200dp"\n'
-    '    android:targetCellWidth="4"\n'
-    '    android:targetCellHeight="2"\n'
-    '    android:updatePeriodMillis="1800000"\n'
-    '    android:initialLayout="@layout/widget_lunelay"\n'
-    '    android:previewLayout="@layout/widget_lunelay"\n'
-    '    android:resizeMode="horizontal|vertical"\n'
-    '    android:widgetCategory="home_screen"\n'
-    '    android:description="@string/widget_desc" />\n')
+_src_res = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'android_override', 'res')
+for _sub in ('layout', 'drawable', 'xml'):
+    _sd = os.path.join(_src_res, _sub)
+    _td = os.path.join(_w, _sub)
+    os.makedirs(_td, exist_ok=True)
+    if os.path.isdir(_sd):
+        for _fn in os.listdir(_sd):
+            if _fn.startswith('widget_'):
+                shutil.copy2(os.path.join(_sd, _fn), os.path.join(_td, _fn))
 print('patched widget res')
 
 open(manifest, 'w', encoding='utf-8').write(s)

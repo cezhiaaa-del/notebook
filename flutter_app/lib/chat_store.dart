@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'memory_repo.dart';
+import 'widget_state.dart';
 
 class ChatStore {
   static const _channel = MethodChannel('lunelay/native');
@@ -23,6 +24,7 @@ class ChatStore {
     root = Directory(base);
     await root!.create(recursive: true);
     await Directory(chatDir).create(recursive: true);
+    WidgetState.attach(chatDir);
 
     final sf = File('$chatDir/settings.json');
     if (await sf.exists()) {
@@ -193,12 +195,7 @@ class ChatStore {
           await af.delete();
         }
       } catch (_) {}
-      await File('$chatDir/widget.json').writeAsString(
-          jsonEncode(<String, dynamic>{'name': name, 'text': text, 'time': time}),
-          flush: true);
-      try {
-        await _channel.invokeMethod('updateWidget');
-      } catch (_) {}
+      await WidgetState.setMessage(name, text, time);
     } catch (_) {}
   }
   Future<void> saveMemories() async {

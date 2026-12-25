@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:record/record.dart';
 import 'asr.dart';
 import 'call_store.dart';
+import 'widget_state.dart';
 import 'chat_api.dart';
 import 'chat_store.dart';
 import 'realtime_call.dart';
@@ -81,11 +82,13 @@ class _CallPageState extends State<CallPage> {
           : 30;
       if (limit > 0 && _elapsed >= limit * 60 && !isHangingUp) _end();
     });
+    unawaited(WidgetState.setStatus('通话中', 'busy'));
     WidgetsBinding.instance.addPostFrameCallback((_) => _bootCall());
   }
 
   @override
   void dispose() {
+    unawaited(WidgetState.goOnline());
     _tick?.cancel();
     _pcmSub?.cancel();
     _pcmSub = null;
