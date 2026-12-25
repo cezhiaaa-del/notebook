@@ -14,6 +14,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
 import 'chat_api.dart';
 import 'chat_store.dart';
+import 'daily_summary.dart';
 import 'widget_state.dart';
 import 'env.dart';
 import 'memory_repo.dart';
@@ -84,6 +85,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     _setupShareReceiver();
     _proactiveTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       unawaited(_checkProactive());
+      unawaited(_checkDaily());
     });
   }
 
@@ -149,12 +151,19 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     if (root != null) unawaited(ReminderStore.rescheduleAll(root));
     unawaited(_scheduleProactiveNative());
     unawaited(_checkProactive());
+    unawaited(_checkDaily());
+  }
+
+  Future<void> _checkDaily() async {
+    if (_loading || _busy || _proactiveChecking) return;
+    await DailySummary.maybeRun(_store);
   }
 
   Future<void> _syncProactive() async {
     await _store.syncFromDisk();
     if (mounted && !_busy) setState(() {});
     unawaited(_checkProactive());
+    unawaited(_checkDaily());
   }
   Future<void> _scheduleProactiveNative() async {
     try {

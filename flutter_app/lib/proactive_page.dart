@@ -13,6 +13,7 @@ class ProactivePage extends StatefulWidget {
 
 class _ProactivePageState extends State<ProactivePage> {
   bool _enabled = false;
+  bool _daily = true;
   List<String> _times = <String>['09:00', '22:00'];
 
   @override
@@ -20,6 +21,7 @@ class _ProactivePageState extends State<ProactivePage> {
     super.initState();
     final s = widget.store.settings;
     _enabled = s['proactiveOn'] == true;
+    _daily = s['dailySummaryOn'] != false;
     final raw = s['proactiveTimes'];
     if (raw is List) {
       final ts = raw.map((e) => e.toString()).where((e) => RegExp(r'^\d{1,2}:\d{2}$').hasMatch(e)).toList();
@@ -49,6 +51,7 @@ class _ProactivePageState extends State<ProactivePage> {
     final s = widget.store.settings;
     s['proactiveOn'] = _enabled;
     s['proactiveTimes'] = _times;
+    s['dailySummaryOn'] = _daily;
     await widget.store.saveSettings();
     try {
       await const MethodChannel('lunelay/native').invokeMethod('scheduleProactive', {
@@ -116,6 +119,22 @@ class _ProactivePageState extends State<ProactivePage> {
               icon: const Icon(Icons.add_rounded, size: 18),
               label: const Text('添加时间'),
             ),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('每日小结', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: th.ink)),
+                    const SizedBox(height: 4),
+                    Text('每晚 23 点后，Ash 用第一人称写几句当天真的聊过的事，带日期存进记忆库；没聊天那天就不写。', style: TextStyle(fontSize: 12.5, color: th.soft, height: 1.5)),
+                  ],
+                ),
+              ),
+              Switch(value: _daily, onChanged: (v) => setState(() => _daily = v)),
+            ],
           ),
           const SizedBox(height: 18),
           Material(
