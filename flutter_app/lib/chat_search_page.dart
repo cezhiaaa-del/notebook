@@ -22,6 +22,8 @@ class _Hit {
 class _ChatSearchPageState extends State<ChatSearchPage> {
   final _ctrl = TextEditingController();
   String _q = '';
+  final Set<int> _sel = <int>{};
+  bool get _selectMode => _sel.isNotEmpty;
 
   @override
   void dispose() {
@@ -144,6 +146,45 @@ class _ChatSearchPageState extends State<ChatSearchPage> {
     );
   }
 
+  void _toggleSel(int idx) {
+    setState(() {
+      if (_sel.contains(idx)) {
+        _sel.remove(idx);
+      } else {
+        _sel.add(idx);
+      }
+    });
+  }
+  Future<void> _deleteSelected() async {
+    final theme = AppTheme.of((widget.store.settings['theme'] ?? 'day').toString());
+    final n = _sel.length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: theme.paper2,
+        title: Text('删除选中的 $n 条消息？', style: TextStyle(fontSize: 16, color: theme.ink)),
+        content: Text('删除后无法恢复', style: TextStyle(fontSize: 13, color: theme.soft)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('删除', style: TextStyle(color: Colors.red))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final idxs = _sel.toList()..sort((a, b) => b.compareTo(a));
+    final hist = widget.store.history;
+    for (final i in idxs) {
+      if (i >= 0 && i < hist.length) hist.removeAt(i);
+    }
+    _sel.clear();
+    await widget.store.saveHistory();
+    if (mounted) {
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('已删除 $n 条'), duration: const Duration(milliseconds: 1200), behavior: SnackBarBehavior.floating),
+      );
+    }
+  }
   @override
   Widget build(BuildContext context) {
     final theme = AppTheme.of((widget.store.settings['theme'] ?? 'day').toString());
@@ -156,10 +197,24 @@ class _ChatSearchPageState extends State<ChatSearchPage> {
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded, size: 19, color: theme.ink),
-          onPressed: () => Navigator.of(context).maybePop(),
+          icon: Icon(_selectMode ? Icons.close_rounded : Icons.arrow_back_ios_new_rounded, size: 19, color: theme.ink),
+          onPressed: () {
+            if (_selectMode) {
+              setState(() => _sel.clear());
+            } else {
+              Navigator.of(context).maybePop();
+            }
+          },
         ),
-        title: Text('搜索聊天记录', style: TextStyle(fontSize: 17, color: theme.ink, fontWeight: FontWeight.w500)),
+        title: Text(_selectMode ? '已选 ${_sel.length} 条' : '搜索聊天记录', style: TextStyle(fontSize: 17, color: theme.ink, fontWeight: FontWeight.w500)),
+        actions: [
+          if (_selectMode)
+            IconButton(
+              tooltip: '删除选中',
+              icon: const Icon(Icons.delete_outline_rounded),
+              onPressed: _deleteSelected,
+            ),
+        ],
       ),
       body: Column(
         children: [
@@ -209,7 +264,7 @@ class _ChatSearchPageState extends State<ChatSearchPage> {
               padding: const EdgeInsets.fromLTRB(18, 0, 18, 6),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text('找到 ${hits.length} 条', style: TextStyle(fontSize: 12, color: theme.soft)),
+                child: Text(_selectMode ? '点消息可多选，长按也能选' : '找到 ${hits.length} 条 · 长按可多选', style: TextStyle(fontSize: 12, color: theme.soft)),
               ),
             ),
           Expanded(
@@ -228,21 +283,34 @@ class _ChatSearchPageState extends State<ChatSearchPage> {
                         itemBuilder: (_, i) {
                           final h = hits[i];
                           final base = TextStyle(fontSize: 13.5, height: 1.5, color: theme.soft);
+                          final picked = _sel.contains(h.index);
                           return GestureDetector(
                             behavior: HitTestBehavior.opaque,
-                            onTap: () => _showFull(h, theme),
+                            onTap: () {
+                              if (_selectMode) {
+                                _toggleSel(h.index);
+                              } else {
+                                _showFull(h, theme);
+                              }
+                            },
+                            onLongPress: () => _toggleSel(h.index),
                             child: Container(
                               padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                               decoration: BoxDecoration(
                                 color: theme.paper2,
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: theme.line),
+                                border: Border.all(color: picked ? theme.accent : theme.line),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
                                     children: [
+                                      if (_selectMode) ...[
+                                        Icon(picked ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                                            size: 18, color: picked ? theme.accent : theme.soft),
+                                        const SizedBox(width: 6),
+                                      ],
                                       Text(h.isUser ? widget.store.displayMe() : widget.store.displayHe(),
                                           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: theme.accent)),
                                       const SizedBox(width: 8),
