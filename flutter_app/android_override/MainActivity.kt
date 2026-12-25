@@ -37,6 +37,13 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "filesDir" -> result.success(applicationContext.filesDir.absolutePath)
+                    "updateWidget" -> {
+                        try {
+                            LunelayWidgetProvider.refreshAll(applicationContext)
+                        } catch (e: Exception) {
+                        }
+                        result.success(true)
+                    }
                     "hasNotifyPermission" -> result.success(hasNotifyPermission())
                     "ensureNotifyPermission" -> {
                         if (hasNotifyPermission()) { result.success(true) }

@@ -191,6 +191,75 @@ open(os.path.join(xml_dir, 'a11y_config.xml'), 'w', encoding='utf-8').write(
     '    android:canPerformGestures="true"\n'
     '    android:description="@string/a11y_desc"\n'
     '    android:notificationTimeout="100" />\n')
+
+# 桌面小组件
+if 'LunelayWidgetProvider' not in s:
+    rec = ('        <receiver android:name="com.feather.notebook.LunelayWidgetProvider"'
+           ' android:exported="true" android:label="Lunelay小纸条">\n'
+           '            <intent-filter>\n'
+           '                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n'
+           '            </intent-filter>\n'
+           '            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info" />\n'
+           '        </receiver>\n')
+    if '</application>' in s:
+        s = s.replace('</application>', rec + '    </application>', 1)
+_w = os.path.join(android, 'app', 'src', 'main', 'res')
+os.makedirs(os.path.join(_w, 'layout'), exist_ok=True)
+os.makedirs(os.path.join(_w, 'xml'), exist_ok=True)
+os.makedirs(os.path.join(_w, 'drawable'), exist_ok=True)
+open(os.path.join(_w, 'layout', 'widget_lunelay.xml'), 'w', encoding='utf-8').write(
+    '<?xml version="1.0" encoding="utf-8"?>\n'
+    '<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"\n'
+    '    android:id="@+id/widget_root"\n'
+    '    android:layout_width="match_parent"\n'
+    '    android:layout_height="match_parent"\n'
+    '    android:orientation="vertical"\n'
+    '    android:background="@drawable/widget_bg"\n'
+    '    android:padding="14dp">\n'
+    '    <TextView android:id="@+id/widget_name"\n'
+    '        android:layout_width="match_parent"\n'
+    '        android:layout_height="wrap_content"\n'
+    '        android:text="Lunelay"\n'
+    '        android:textSize="13sp"\n'
+    '        android:textColor="#8A7A62"\n'
+    '        android:singleLine="true" />\n'
+    '    <TextView android:id="@+id/widget_text"\n'
+    '        android:layout_width="match_parent"\n'
+    '        android:layout_height="wrap_content"\n'
+    '        android:layout_marginTop="4dp"\n'
+    '        android:text="点一下，回到对话"\n'
+    '        android:textSize="14sp"\n'
+    '        android:textColor="#3A3226"\n'
+    '        android:maxLines="2"\n'
+    '        android:ellipsize="end" />\n'
+    '    <TextView android:id="@+id/widget_time"\n'
+    '        android:layout_width="match_parent"\n'
+    '        android:layout_height="wrap_content"\n'
+    '        android:layout_marginTop="4dp"\n'
+    '        android:gravity="end"\n'
+    '        android:textSize="11sp"\n'
+    '        android:textColor="#B0A48E" />\n'
+    '</LinearLayout>\n')
+open(os.path.join(_w, 'drawable', 'widget_bg.xml'), 'w', encoding='utf-8').write(
+    '<?xml version="1.0" encoding="utf-8"?>\n'
+    '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n'
+    '    <solid android:color="#FFFCF6" />\n'
+    '    <corners android:radius="20dp" />\n'
+    '    <stroke android:width="1dp" android:color="#E8DDC8" />\n'
+    '</shape>\n')
+open(os.path.join(_w, 'xml', 'widget_info.xml'), 'w', encoding='utf-8').write(
+    '<?xml version="1.0" encoding="utf-8"?>\n'
+    '<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"\n'
+    '    android:minWidth="250dp"\n'
+    '    android:minHeight="70dp"\n'
+    '    android:updatePeriodMillis="1800000"\n'
+    '    android:initialLayout="@layout/widget_lunelay"\n'
+    '    android:previewLayout="@layout/widget_lunelay"\n'
+    '    android:resizeMode="horizontal|vertical"\n'
+    '    android:widgetCategory="home_screen"\n'
+    '    android:description="@string/widget_desc" />\n')
+print('patched widget res')
+
 open(manifest, 'w', encoding='utf-8').write(s)
 print('patched manifest')
 
@@ -204,3 +273,9 @@ if os.path.exists(sp):
     if True:
         t = t.replace('</resources>', '    <string name="a11y_desc">允许 Lunelay 读取屏幕内容并代你点击、输入，用于「手机操作」。可在系统设置里随时关闭。</string>\n</resources>')
     open(sp, 'w', encoding='utf-8').write(t)
+if os.path.exists(sp):
+    t = open(sp, encoding='utf-8').read()
+    if 'widget_desc' not in t:
+        t = t.replace('</resources>', '    <string name="widget_desc">桌面上显示角色名和最后一条消息</string>\n</resources>')
+        open(sp, 'w', encoding='utf-8').write(t)
+

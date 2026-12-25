@@ -156,8 +156,39 @@ class ChatStore {
     await File('$chatDir/history.json').writeAsString(jsonEncode(clean), flush: true);
     final tail = clean.length > 30 ? clean.sublist(clean.length - 30) : clean;
     await File('$chatDir/recent.json').writeAsString(jsonEncode(tail), flush: true);
+    await _saveWidget(clean);
   }
 
+  Future<void> _saveWidget(List<Map<String, dynamic>> clean) async {
+    if (root == null) return;
+    try {
+      final name = displayHe();
+      var text = '点一下，回到对话';
+      var time = '';
+      if (clean.isNotEmpty) {
+        final m = clean.last;
+        var body = plainContent(m['content']).replaceAll(RegExp(r'\s+'), ' ').trim();
+        if (body.isEmpty) body = '[图片]';
+        if (body.length > 60) body = '${body.substring(0, 60)}…';
+        text = body;
+        final ts = m['t'];
+        if (ts is num) {
+          final d = DateTime.fromMillisecondsSinceEpoch(ts.toInt());
+          final now = DateTime.now();
+          String two(int v) => v.toString().padLeft(2, '0');
+          time = (d.year == now.year && d.month == now.month && d.day == now.day)
+              ? '${two(d.hour)}:${two(d.minute)}'
+              : '${d.month}/${d.day} ${two(d.hour)}:${two(d.minute)}';
+        }
+      }
+      await File('$chatDir/widget.json').writeAsString(
+          jsonEncode(<String, dynamic>{'name': name, 'text': text, 'time': time}),
+          flush: true);
+      try {
+        await _channel.invokeMethod('updateWidget');
+      } catch (_) {}
+    } catch (_) {}
+  }
   Future<void> saveMemories() async {
     if (root == null) return;
     await MemoryRepo.save(root!, memories);

@@ -1,4 +1,15 @@
 package com.feather.notebook
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.util.Log
+import android.widget.RemoteViews
+import java.io.File
+import org.json.JSONObject
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
@@ -127,5 +138,73 @@ class LunelayAccessibilityService : AccessibilityService() {
             if (r != null) return r
         }
         return null
+    }
+}
+
+
+class LunelayWidgetProvider : AppWidgetProvider() {
+    companion object {
+        private const val TAG = "LunelayWidget"
+
+        fun buildViews(context: Context): RemoteViews {
+            val rv = RemoteViews(context.packageName, R.layout.widget_lunelay)
+            var name = "Lunelay"
+            var text = "点一下，回到对话"
+            var time = ""
+            try {
+                val f = File(context.filesDir, "chat/widget.json")
+                if (f.exists()) {
+                    val j = JSONObject(f.readText())
+                    name = j.optString("name", name)
+                    text = j.optString("text", text)
+                    time = j.optString("time", "")
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "read " + e)
+            }
+            rv.setTextViewText(R.id.widget_name, name)
+            rv.setTextViewText(R.id.widget_text, text)
+            rv.setTextViewText(R.id.widget_time, time)
+            try {
+                val it = Intent(context, MainActivity::class.java)
+                it.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                val flags = if (Build.VERSION.SDK_INT >= 23)
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                else PendingIntent.FLAG_UPDATE_CURRENT
+                val pi = PendingIntent.getActivity(context, 0, it, flags)
+                rv.setOnClickPendingIntent(R.id.widget_root, pi)
+            } catch (e: Exception) {
+                Log.w(TAG, "click " + e)
+            }
+            return rv
+        }
+
+        fun refreshAll(context: Context) {
+            try {
+                val mgr = AppWidgetManager.getInstance(context)
+                val ids = mgr.getAppWidgetIds(ComponentName(context, LunelayWidgetProvider::class.java))
+                if (ids != null && ids.isNotEmpty()) {
+                    mgr.updateAppWidget(ids, buildViews(context))
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "refresh " + e)
+            }
+        }
+    }
+
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        try {
+            appWidgetManager.updateAppWidget(appWidgetIds, buildViews(context))
+        } catch (e: Exception) {
+            Log.w(TAG, "onUpdate " + e)
+        }
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        try {
+            refreshAll(context)
+        } catch (e: Exception) {
+        }
     }
 }
