@@ -272,6 +272,194 @@ class _RemindersPageState extends State<RemindersPage> {
     if (mounted) setState(() {});
   }
 
+  bool _occursOn(Map<String, dynamic> it, DateTime day) {
+    final at = (it['at'] is num) ? (it['at'] as num).toInt() : 0;
+    if (at <= 0) return false;
+    final d0 = DateTime.fromMillisecondsSinceEpoch(at);
+    final repeat = (it['repeat'] ?? 'none').toString();
+    final target = DateTime(day.year, day.month, day.day);
+    final start = DateTime(d0.year, d0.month, d0.day);
+    if (target.isBefore(start)) return false;
+    if (repeat == 'none') return target == start;
+    if (repeat == 'daily') return true;
+    if (repeat == 'weekly') return target.weekday == start.weekday;
+    if (repeat == 'monthly') return target.day == start.day;
+    if (repeat == 'custom') {
+      final raw = it['days'];
+      final ds = raw is List ? raw.map((e) => (e as num).toInt()).toSet() : <int>{};
+      return ds.contains(target.weekday);
+    }
+    return false;
+  }
+
+  Future<void> _openCalendar() async {
+    final th = AppTheme.of((widget.store.settings['theme'] ?? 'day').toString());
+    final today = DateTime.now();
+    var month = DateTime(today.year, today.month);
+    var sel = DateTime(today.year, today.month, today.day);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: th.bg,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (ctx) {
+        return StatefulBuilder(builder: (ctx, setSheet) {
+          final first = DateTime(month.year, month.month, 1);
+          final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
+          final lead = first.weekday - 1;
+          final total = ((lead + daysInMonth + 6) ~/ 7) * 7;
+          final dayItems = _items.where((it) => it['done'] != true && _occursOn(it, sel)).toList();
+          final wd = ['一', '二', '三', '四', '五', '六', '日'];
+          return SafeArea(
+            child: SizedBox(
+              height: MediaQuery.of(ctx).size.height * 0.78,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 8, 4),
+                    child: Row(
+                      children: [
+                        Text('${month.year}年${month.month}月', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: th.ink)),
+                        const Spacer(),
+                        TextButton(
+                          onPressed: () {
+                            setSheet(() {
+                              month = DateTime(today.year, today.month);
+                              sel = DateTime(today.year, today.month, today.day);
+                            });
+                          },
+                          child: const Text('今天'),
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.chevron_left_rounded, color: th.ink),
+                          onPressed: () => setSheet(() => month = DateTime(month.year, month.month - 1)),
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.chevron_right_rounded, color: th.ink),
+                          onPressed: () => setSheet(() => month = DateTime(month.year, month.month + 1)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Row(
+                    children: wd
+                        .map((w) => Expanded(
+                              child: Center(
+                                child: Text(w, style: TextStyle(fontSize: 12, color: th.soft)),
+                              ),
+                            ))
+                        .toList(),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: total,
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 7, childAspectRatio: 1.05),
+                      itemBuilder: (_, idx) {
+                        final dnum = idx - lead + 1;
+                        if (dnum < 1 || dnum > daysInMonth) return const SizedBox.shrink();
+                        final d = DateTime(month.year, month.month, dnum);
+                        final has = _items.any((it) => it['done'] != true && _occursOn(it, d));
+                        final isSel = d == sel;
+                        final isToday = d == DateTime(today.year, today.month, today.day);
+                        return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => setSheet(() => sel = d),
+                          child: Center(
+                            child: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: isSel ? th.accent : null,
+                                shape: BoxShape.circle,
+                                border: isToday && !isSel ? Border.all(color: th.accent, width: 1.2) : null,
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    '$dnum',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: isSel || isToday ? FontWeight.w700 : FontWeight.w400,
+                                      color: isSel ? th.userTextColor : th.ink,
+                                    ),
+                                  ),
+                                  if (has)
+                                    Container(
+                                      width: 5,
+                                      height: 5,
+                                      margin: const EdgeInsets.only(top: 2),
+                                      decoration: BoxDecoration(
+                                        color: isSel ? th.userTextColor : th.accent,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    )
+                                  else
+                                    const SizedBox(height: 7),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
+                    child: Row(
+                      children: [
+                        Text('${sel.month}月${sel.day}日 · ${dayItems.length} 条', style: TextStyle(fontSize: 13, color: th.soft)),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: dayItems.isEmpty
+                        ? Center(child: Text('这一天没有提醒', style: TextStyle(fontSize: 13.5, color: th.soft)))
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(14, 2, 14, 18),
+                            itemCount: dayItems.length,
+                            separatorBuilder: (_, __) => const SizedBox(height: 8),
+                            itemBuilder: (_, i) {
+                              final it = dayItems[i];
+                              final at = (it['at'] is num) ? (it['at'] as num).toInt() : 0;
+                              final repeat = (it['repeat'] ?? 'none').toString();
+                              final rawDays = it['days'];
+                              final days = rawDays is List ? rawDays.map((e) => (e as num).toInt()).toList() : <int>[];
+                              final now = DateTime.now().millisecondsSinceEpoch;
+                              final nextAt = reminderNextAt(at, repeat, now, days);
+                              final title = (it['title'] ?? '提醒').toString();
+                              return Material(
+                                color: th.paper2,
+                                borderRadius: BorderRadius.circular(12),
+                                child: ListTile(
+                                  dense: true,
+                                  title: Text(title, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: th.ink)),
+                                  subtitle: Text(
+                                    '${fmtReminderTime(nextAt > 0 ? nextAt : at)}${repeat != 'none' ? ' · ${repeat == 'custom' ? reminderDaysLabel(days) : reminderRepeatLabel(repeat)}' : ''}',
+                                    style: TextStyle(fontSize: 12, color: th.soft),
+                                  ),
+                                  trailing: Icon(Icons.edit_outlined, size: 18, color: th.soft),
+                                  onTap: () {
+                                    Navigator.of(ctx).pop();
+                                    _edit(it);
+                                  },
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        });
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final th = AppTheme.of((widget.store.settings['theme'] ?? 'day').toString());
@@ -283,6 +471,13 @@ class _RemindersPageState extends State<RemindersPage> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         title: Text('待办与提醒', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: th.ink)),
+        actions: [
+          IconButton(
+            tooltip: '日历视图',
+            icon: Icon(Icons.calendar_month_rounded, color: th.ink),
+            onPressed: _openCalendar,
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: th.accent,
