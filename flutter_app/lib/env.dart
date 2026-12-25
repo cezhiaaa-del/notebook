@@ -72,15 +72,27 @@ class EnvStatus {
         return body;
       }
 
-      final gRaw = await getJson(Uri.parse(
-          'https://geocoding-api.open-meteo.com/v1/search?name=${Uri.encodeQueryComponent(city)}&count=1&language=zh&format=json'));
-      final g = jsonDecode(gRaw) as Map;
-      final list = g['results'];
-      if (list is! List || list.isEmpty) {
+      Future<Map?> geo(String q) async {
+        final raw = await getJson(Uri.parse(
+            'https://geocoding-api.open-meteo.com/v1/search?name=${Uri.encodeQueryComponent(q)}&count=5&language=zh&format=json'));
+        final g = jsonDecode(raw) as Map;
+        final list = g['results'];
+        if (list is! List || list.isEmpty) return null;
+        return list.first as Map;
+      }
+      var loc = await geo(city);
+      final fc0 = (loc?['feature_code'] ?? '').toString();
+      if (loc == null || !fc0.startsWith('PPLA')) {
+        final hasSuffix = RegExp(r'[市县区州盟旗]$').hasMatch(city);
+        if (!hasSuffix) {
+          final loc2 = await geo('${city}市');
+          if (loc2 != null) loc = loc2;
+        }
+      }
+      if (loc == null) {
         client.close();
         return null;
       }
-      final loc = list.first as Map;
       final lat = loc['latitude'];
       final lon = loc['longitude'];
       final nm = (loc['name'] ?? city).toString();
