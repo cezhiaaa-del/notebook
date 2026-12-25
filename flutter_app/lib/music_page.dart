@@ -44,6 +44,10 @@ class _MusicPageState extends State<MusicPage> {
   StreamSubscription<Duration>? _pSub, _dSub;
   StreamSubscription<void>? _cSub;
   StreamSubscription<PlayerState>? _sSub;
+  Timer? _sleepTimer;
+  Timer? _sleepTick;
+  DateTime? _sleepAt;
+  bool _sleepAfterSong = false;
 
   @override
   void initState() {
@@ -110,6 +114,18 @@ class _MusicPageState extends State<MusicPage> {
   }
 
   Future<void> _onComplete() async {
+    if (_sleepAfterSong) {
+      _sleepAfterSong = false;
+      _sleepTimer?.cancel();
+      _sleepTick?.cancel();
+      _sleepAt = null;
+      await _player.pause();
+      if (mounted) {
+        setState(() {});
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('这首播完啦，已暂停'), duration: Duration(milliseconds: 1400), behavior: SnackBarBehavior.floating));
+      }
+      return;
+    }
     final mode = (_cfg['mode'] ?? 'order').toString();
     if (mode == 'single') {
       await _playIndex(_idx);
@@ -124,6 +140,107 @@ class _MusicPageState extends State<MusicPage> {
     await _playIndex(next);
   }
 
+  void _setSleep(int? minutes, {bool afterSong = false}) {
+    _sleepTimer?.cancel();
+    _sleepTick?.cancel();
+    _sleepTimer = null;
+    _sleepTick = null;
+    _sleepAt = null;
+    _sleepAfterSong = afterSong;
+    if (afterSong) {
+      if (mounted) setState(() {});
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('播完当前这首就暂停'), duration: Duration(milliseconds: 1400), behavior: SnackBarBehavior.floating));
+      }
+      return;
+    }
+    if (minutes != null && minutes > 0) {
+      _sleepAt = DateTime.now().add(Duration(minutes: minutes));
+      _sleepTimer = Timer(Duration(minutes: minutes), () async {
+        _sleepTimer = null;
+        _sleepAt = null;
+        _sleepTick?.cancel();
+        _sleepTick = null;
+        await _player.pause();
+        if (mounted) {
+          setState(() {});
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('定时到了，已暂停播放'), duration: Duration(milliseconds: 1500), behavior: SnackBarBehavior.floating));
+        }
+      });
+      _sleepTick = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    }
+    if (mounted) setState(() {});
+  }
+  String _sleepLabel() {
+    if (_sleepAfterSong) return '播完这首暂停';
+    final at = _sleepAt;
+    if (at != null) {
+      var left = at.difference(DateTime.now()).inSeconds;
+      if (left < 0) left = 0;
+      final m = left ~/ 60;
+      final sec = left % 60;
+      return '$m:${sec.toString().padLeft(2, '0')} 后暂停';
+    }
+    return '定时关闭';
+  }
+  Future<void> _openSleepSheet() async {
+    final th = AppTheme.of((widget.store.settings['theme'] ?? 'day').toString());
+    final active = _sleepAfterSong || _sleepAt != null;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: th.paper,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+              child: Row(
+                children: [
+                  Text('睡眠定时', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: th.ink)),
+                  const Spacer(),
+                  Text(_sleepLabel(), style: TextStyle(fontSize: 12, color: th.accent)),
+                ],
+              ),
+            ),
+            for (final m in [15, 30, 45, 60])
+              ListTile(
+                dense: true,
+                leading: Icon(Icons.bedtime_outlined, size: 20, color: th.accent),
+                title: Text('$m 分钟后暂停', style: TextStyle(fontSize: 14.5, color: th.ink)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _setSleep(m);
+                },
+              ),
+            ListTile(
+              dense: true,
+              leading: Icon(Icons.music_note_rounded, size: 20, color: th.accent),
+              title: Text('播完当前这首暂停', style: TextStyle(fontSize: 14.5, color: th.ink)),
+              onTap: () {
+                Navigator.pop(ctx);
+                _setSleep(null, afterSong: true);
+              },
+            ),
+            if (active)
+              ListTile(
+                dense: true,
+                leading: Icon(Icons.timer_off_outlined, size: 20, color: th.soft),
+                title: Text('取消定时', style: TextStyle(fontSize: 14.5, color: th.soft)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _setSleep(null);
+                },
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
   Future<void> _playIndex(int i) async {
     if (i < 0 || i >= _pl.length) return;
     final item = _pl[i];
@@ -247,6 +364,8 @@ class _MusicPageState extends State<MusicPage> {
     _sSub?.cancel();
     _lrcTimer?.cancel();
     _bubTimer?.cancel();
+    _sleepTimer?.cancel();
+    _sleepTick?.cancel();
     _say.dispose();
     _scroll.dispose();
     _player.dispose();
@@ -476,6 +595,23 @@ class _MusicPageState extends State<MusicPage> {
               const SizedBox(width: 18),
               IconButton(onPressed: _next, icon: Icon(Icons.skip_next_rounded, size: 30, color: th.soft)),
             ]),
+            const SizedBox(height: 6),
+            GestureDetector(
+              onTap: _openSleepSheet,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                decoration: BoxDecoration(
+                  color: th.paper.withValues(alpha: 0.85),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: (_sleepAt != null || _sleepAfterSong) ? th.accent : th.line),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.bedtime_outlined, size: 15, color: (_sleepAt != null || _sleepAfterSong) ? th.accent : th.soft),
+                  const SizedBox(width: 5),
+                  Text(_sleepLabel(), style: TextStyle(fontSize: 12, color: (_sleepAt != null || _sleepAfterSong) ? th.accent : th.soft, fontWeight: (_sleepAt != null || _sleepAfterSong) ? FontWeight.w600 : FontWeight.w400)),
+                ]),
+              ),
+            ),
           ]))),
           Padding(
             padding: EdgeInsets.fromLTRB(18, 8, 18, 10 + MediaQuery.of(context).viewInsets.bottom),
