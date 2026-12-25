@@ -82,13 +82,13 @@ class _CallPageState extends State<CallPage> {
           : 30;
       if (limit > 0 && _elapsed >= limit * 60 && !isHangingUp) _end();
     });
-    unawaited(WidgetState.setStatus('通话中', 'busy'));
+    unawaited(WidgetCard.setStatus('通话中', 'busy'));
     WidgetsBinding.instance.addPostFrameCallback((_) => _bootCall());
   }
 
   @override
   void dispose() {
-    unawaited(WidgetState.goOnline());
+    unawaited(WidgetCard.goOnline());
     _tick?.cancel();
     _pcmSub?.cancel();
     _pcmSub = null;

@@ -92,9 +92,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     if (st == AppLifecycleState.resumed) {
       unawaited(NotifyService.cancel());
       unawaited(_syncProactive());
-      unawaited(WidgetState.goOnline());
+      unawaited(WidgetCard.goOnline());
     } else if (st == AppLifecycleState.paused) {
-      unawaited(WidgetState.goOffline());
+      unawaited(WidgetCard.goOffline());
     }
   }
 
@@ -774,7 +774,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       _busy = true;
       _error = null;
     });
-    unawaited(WidgetState.setStatus('正在回你…', 'busy'));
+    unawaited(WidgetCard.setStatus('正在回你…', 'busy'));
     _jumpToBottom();
     final snapshot = _store.history.sublist(0, _store.history.length - 1);
     if (proactivePrompt != null) {
@@ -877,7 +877,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       _paintTimer = null;
       _live = null;
       _busy = false;
-      unawaited(WidgetState.goOnline());
+      unawaited(WidgetCard.goOnline());
       if (mounted) setState(() {});
       if (_nearBottom) _scrollToBottom();
       if (_pendingReply) {

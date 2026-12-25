@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 /// 桌面小组件状态卡数据源：状态来自应用真实在做的事。
-class WidgetState {
+class WidgetCard {
   static const MethodChannel _ch = MethodChannel('lunelay/native');
   static String? _dir;
   static String _name = 'Lunelay';

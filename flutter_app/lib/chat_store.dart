@@ -24,7 +24,7 @@ class ChatStore {
     root = Directory(base);
     await root!.create(recursive: true);
     await Directory(chatDir).create(recursive: true);
-    WidgetState.attach(chatDir);
+    WidgetCard.attach(chatDir);
 
     final sf = File('$chatDir/settings.json');
     if (await sf.exists()) {
@@ -195,7 +195,7 @@ class ChatStore {
           await af.delete();
         }
       } catch (_) {}
-      await WidgetState.setMessage(name, text, time);
+      await WidgetCard.setMessage(name, text, time);
     } catch (_) {}
   }
   Future<void> saveMemories() async {

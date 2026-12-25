@@ -122,9 +122,9 @@ class _MusicPageState extends State<MusicPage> {
   void _syncWidgetStatus() {
     if (_playing) {
       final n = _nowName();
-      unawaited(WidgetState.setStatus(n.isEmpty ? '在听歌' : '在听《$n》', 'busy'));
+      unawaited(WidgetCard.setStatus(n.isEmpty ? '在听歌' : '在听《$n》', 'busy'));
     } else {
-      unawaited(WidgetState.goOnline());
+      unawaited(WidgetCard.goOnline());
     }
   }
   Future<void> _onComplete() async {
@@ -387,7 +387,7 @@ class _MusicPageState extends State<MusicPage> {
     _say.dispose();
     _scroll.dispose();
     _player.dispose();
-    unawaited(WidgetState.goOnline());
+    unawaited(WidgetCard.goOnline());
     super.dispose();
   }
 
