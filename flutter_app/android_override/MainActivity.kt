@@ -79,6 +79,16 @@ class MainActivity : FlutterActivity() {
                             } catch (e2: Exception) { result.success(false) }
                         }
                     }
+                    "hasAllFiles" -> result.success(android.os.Environment.isExternalStorageManager())
+                    "openAllFiles" -> {
+                        try {
+                            val i = Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
+                            i.data = android.net.Uri.parse("package:" + packageName)
+                            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            startActivity(i)
+                            result.success(true)
+                        } catch (e: Exception) { result.success(false) }
+                    }
                     "deviceStatus" -> {
                         try {
                             val bm = getSystemService(BATTERY_SERVICE) as? android.os.BatteryManager

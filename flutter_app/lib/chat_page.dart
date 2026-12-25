@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 import 'chat_api.dart';
 import 'chat_store.dart';
 import 'daily_summary.dart';
+import 'backup.dart';
 import 'widget_state.dart';
 import 'env.dart';
 import 'memory_repo.dart';
@@ -157,6 +158,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   Future<void> _checkDaily() async {
     if (_loading || _busy || _proactiveChecking) return;
     await DailySummary.maybeRun(_store);
+    await Backup.maybeAutoDaily(_store);
   }
 
   Future<void> _syncProactive() async {

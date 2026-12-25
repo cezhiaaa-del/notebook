@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/services.dart';
+import 'chat_store.dart';
 
 /// 备份导出 / 恢复：对齐旧页面 chat-extras.js 里的 Backup
 ///   pack = {app:'chat-backup', v:1, at:ISO, files:{相对路径: 文本}}
@@ -42,8 +44,7 @@ class Backup {
             try {
               final o = jsonDecode(s);
               if (o is Map) {
-                o.remove('apiKey');
-                o.remove('webSearchKey');
+                _stripKeys(o);
                 s = jsonEncode(o);
               }
             } catch (_) {}
@@ -131,20 +132,38 @@ class Backup {
   }
 
   /// 恢复：覆盖对应文件，但保留现在的 apiKey 与联网 Key
+  static void _stripKeys(dynamic o) {
+    if (o is Map) {
+      final rm = <dynamic>[];
+      o.forEach((k, v) {
+        if (k.toString().toLowerCase().contains('key')) {
+          rm.add(k);
+        } else {
+          _stripKeys(v);
+        }
+      });
+      for (final k in rm) {
+        o.remove(k);
+      }
+    } else if (o is List) {
+      for (final v in o) {
+        _stripKeys(v);
+      }
+    }
+  }
   static Future<int> restore(Directory root, Map<String, String> files) async {
-    String keepKey = '';
-    String keepWebKey = '';
+    final keepKeys = <String, dynamic>{};
     try {
       final sf = File('${root.path}/chat/settings.json');
       if (await sf.exists()) {
         final o = jsonDecode(await sf.readAsString());
         if (o is Map) {
-          keepKey = (o['apiKey'] ?? '').toString();
-          keepWebKey = (o['webSearchKey'] ?? '').toString();
+          o.forEach((k, v) {
+            if (k.toString().toLowerCase().contains('key')) keepKeys[k.toString()] = v;
+          });
         }
       }
     } catch (_) {}
-
     var n = 0;
     for (final e in files.entries) {
       var s = e.value;
@@ -152,8 +171,7 @@ class Backup {
         try {
           final o = jsonDecode(s);
           if (o is Map) {
-            o['apiKey'] = keepKey;
-            o['webSearchKey'] = keepWebKey;
+            keepKeys.forEach((k, v) => o[k] = v);
             s = jsonEncode(o);
           }
         } catch (_) {}
@@ -164,5 +182,82 @@ class Backup {
       n++;
     }
     return n;
+  }
+
+  // ===== 自动备份到公共目录 Download/AshBackup =====
+  static Directory get publicDir => Directory('/storage/emulated/0/Download/AshBackup');
+  static Future<bool> hasAllFiles() async {
+    try {
+      final b = await const MethodChannel('lunelay/native').invokeMethod('hasAllFiles');
+      return b == true;
+    } catch (_) {
+      return false;
+    }
+  }
+  static Future<void> openAllFiles() async {
+    try {
+      await const MethodChannel('lunelay/native').invokeMethod('openAllFiles');
+    } catch (_) {}
+  }
+  static Future<({String path, int count})> exportPublic(Directory root) async {
+    final files = await collect(root);
+    final dir = publicDir;
+    await dir.create(recursive: true);
+    final now = DateTime.now();
+    final pack = jsonEncode({
+      'app': 'chat-backup',
+      'v': 1,
+      'at': now.toIso8601String(),
+      'files': files,
+    });
+    final f = File('${dir.path}/Lunelay-backup-${stamp(now)}.json');
+    await f.writeAsString(pack, flush: true);
+    await prune(dir, 7);
+    return (path: f.path, count: files.length);
+  }
+  static Future<void> prune(Directory dir, int keep) async {
+    try {
+      final list = await listPublic(dir);
+      for (var i = keep; i < list.length; i++) {
+        try {
+          await list[i].delete();
+        } catch (_) {}
+      }
+    } catch (_) {}
+  }
+  static Future<List<File>> listPublic([Directory? d]) async {
+    final dir = d ?? publicDir;
+    final out = <File>[];
+    try {
+      if (!await dir.exists()) return out;
+      await for (final e in dir.list(followLinks: false)) {
+        if (e is File) {
+          final n = e.path.split('/').last;
+          if (n.startsWith('Lunelay-backup-') && n.endsWith('.json')) out.add(e);
+        }
+      }
+    } catch (_) {}
+    out.sort((a, b) => b.path.split('/').last.compareTo(a.path.split('/').last));
+    return out;
+  }
+  static Future<bool> maybeAutoDaily(ChatStore store) async {
+    final root = store.root;
+    if (root == null) return false;
+    final last = (store.settings['lastBackupAt'] is num) ? (store.settings['lastBackupAt'] as num).toInt() : 0;
+    final now = DateTime.now();
+    if (last > 0) {
+      final d = DateTime.fromMillisecondsSinceEpoch(last);
+      if (d.year == now.year && d.month == now.month && d.day == now.day) return false;
+    }
+    if (!await hasAllFiles()) return false;
+    try {
+      final r = await exportPublic(root);
+      store.settings['lastBackupAt'] = DateTime.now().millisecondsSinceEpoch;
+      store.settings['lastBackupPath'] = r.path;
+      await store.saveSettings();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'chat_store.dart';
 import 'chat_api.dart';
@@ -1831,6 +1832,98 @@ class _BackupSettingsState extends State<_BackupSettings> {
     super.dispose();
   }
 
+  String _fmtMs(int ms) {
+    if (ms <= 0) return '还没有备份';
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    String p(int n) => n.toString().padLeft(2, '0');
+    return '${d.year}-${p(d.month)}-${p(d.day)} ${p(d.hour)}:${p(d.minute)}';
+  }
+
+  Future<bool> _needPerm() async {
+    if (await Backup.hasAllFiles()) return true;
+    await Backup.openAllFiles();
+    if (mounted) {
+      setState(() => _msg = '请先在系统页面允许 Lunelay「所有文件访问权限」，然后回来再点一次。');
+    }
+    return false;
+  }
+
+  Future<void> _backupNow() async {
+    final root = widget.store.root;
+    if (root == null) return;
+    if (!await _needPerm()) return;
+    setState(() {
+      _busy = true;
+      _msg = '正在备份…';
+    });
+    try {
+      final r = await Backup.exportPublic(root);
+      widget.store.settings['lastBackupAt'] = DateTime.now().millisecondsSinceEpoch;
+      widget.store.settings['lastBackupPath'] = r.path;
+      await widget.store.saveSettings();
+      if (!mounted) return;
+      setState(() => _msg = '已备份 ${r.count} 个文件：\n${r.path}');
+    } catch (e) {
+      if (mounted) setState(() => _msg = '备份失败：$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _restoreFlow() async {
+    final root = widget.store.root;
+    if (root == null) return;
+    if (!await _needPerm()) return;
+    final files = await Backup.listPublic();
+    if (!mounted) return;
+    if (files.isEmpty) {
+      setState(() => _msg = 'Download/AshBackup 里还没有备份文件。');
+      return;
+    }
+    final picked = await showDialog<File>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: const Text('选择要恢复的备份'),
+        children: files
+            .map((f) => SimpleDialogOption(
+                  onPressed: () => Navigator.pop(c, f),
+                  child: Text(f.path.split('/').last),
+                ))
+            .toList(),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('确认从备份恢复？'),
+        content: Text('会用 ${picked.path.split('/').last} 覆盖现在的聊天记录、记忆库（含每日小结）、表情包和设置（API Key 保留）。\n\n恢复前会先自动备份一次当前数据。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('确认恢复')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() {
+      _busy = true;
+      _msg = '正在备份当前数据…';
+    });
+    try {
+      final safety = await Backup.exportPublic(root);
+      final text = await picked.readAsString();
+      final parsed = Backup.parse(text);
+      final n = await Backup.restore(root, parsed);
+      await widget.store.load();
+      if (!mounted) return;
+      setState(() => _msg = '已先把当前数据备份到 ${safety.path}，再从 ${picked.path.split('/').last} 恢复 $n 个文件。');
+    } catch (e) {
+      if (mounted) setState(() => _msg = '恢复失败：$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _exportAll() async {
     final root = widget.store.root;
     if (root == null) return;
@@ -1913,6 +2006,36 @@ class _BackupSettingsState extends State<_BackupSettings> {
       theme: _th,
       title: '备份与数据',
       children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: _th.paper2, borderRadius: BorderRadius.circular(12)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('自动备份（每天一次 → Download/AshBackup，保留最近 7 份）', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _th.ink)),
+              const SizedBox(height: 6),
+              Text('上次备份：${_fmtMs(((widget.store.settings['lastBackupAt'] is num) ? widget.store.settings['lastBackupAt'] as num : 0).toInt())}', style: TextStyle(fontSize: 12.5, color: _th.soft)),
+              const SizedBox(height: 4),
+              Text('包含：聊天记录、记忆库（含每日小结）、设置、表情包；不含 API Key。', style: TextStyle(fontSize: 12, color: _th.soft)),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  FilledButton(
+                    onPressed: _busy ? null : _backupNow,
+                    child: const Text('立即备份', style: TextStyle(fontSize: 13)),
+                  ),
+                  const SizedBox(width: 10),
+                  OutlinedButton(
+                    onPressed: _busy ? null : _restoreFlow,
+                    child: const Text('从备份恢复', style: TextStyle(fontSize: 13)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
         Row(
           children: [
             FilledButton(
