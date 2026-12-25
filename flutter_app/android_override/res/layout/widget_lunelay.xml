@@ -7,8 +7,8 @@
     android:background="@drawable/widget_bg"
     android:paddingLeft="18dp"
     android:paddingRight="18dp"
-    android:paddingTop="14dp"
-    android:paddingBottom="14dp">
+    android:paddingTop="10dp"
+    android:paddingBottom="10dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -18,8 +18,8 @@
 
         <ImageView
             android:id="@+id/widget_avatar"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
             android:scaleType="centerCrop"
             android:contentDescription="头像" />
 
@@ -49,9 +49,9 @@
         android:id="@+id/widget_status"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="3dp"
         android:text="在线"
-        android:textSize="17sp"
+        android:textSize="16sp"
         android:textColor="#FFFFFFFF"
         android:singleLine="true"
         android:ellipsize="end" />
@@ -60,7 +60,7 @@
         android:id="@+id/widget_text"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="2dp"
         android:text="点一下，回到对话"
         android:textSize="12sp"
         android:textColor="#A8A8A8"
