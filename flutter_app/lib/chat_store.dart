@@ -24,7 +24,7 @@ class ChatStore {
     root = Directory(base);
     await root!.create(recursive: true);
     await Directory(chatDir).create(recursive: true);
-    WidgetCard.attach(chatDir);
+    await WidgetCard.attach(chatDir);
 
     final sf = File('$chatDir/settings.json');
     if (await sf.exists()) {

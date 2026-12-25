@@ -13,8 +13,22 @@ class WidgetCard {
   static String _kind = 'online';
   static int _statusTime = DateTime.now().millisecondsSinceEpoch;
 
-  static void attach(String chatDir) {
+  static Future<void> attach(String chatDir) async {
     _dir = chatDir;
+    try {
+      final f = File('$chatDir/widget.json');
+      if (await f.exists()) {
+        final v = jsonDecode(await f.readAsString());
+        if (v is Map) {
+          _name = (v['name'] ?? _name).toString();
+          _text = (v['text'] ?? _text).toString();
+          _msgTime = (v['time'] ?? _msgTime).toString();
+          _status = (v['status'] ?? _status).toString();
+          _kind = (v['kind'] ?? _kind).toString();
+          if (v['statusTime'] is num) _statusTime = (v['statusTime'] as num).toInt();
+        }
+      }
+    } catch (_) {}
   }
 
   static Future<void> _write() async {
