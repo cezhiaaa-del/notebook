@@ -169,7 +169,6 @@ class ChatStore {
         final m = clean.last;
         var body = plainContent(m['content']).replaceAll(RegExp(r'\s+'), ' ').trim();
         if (body.isEmpty) body = '[图片]';
-        if (body.length > 60) body = '${body.substring(0, 60)}…';
         text = body;
         final ts = m['t'];
         if (ts is num) {
@@ -181,6 +180,19 @@ class ChatStore {
               : '${d.month}/${d.day} ${two(d.hour)}:${two(d.minute)}';
         }
       }
+      try {
+        final av = avatarHe();
+        final af = File('$chatDir/widget_avatar.png');
+        if (av.startsWith('data:')) {
+          final ci = av.indexOf('base64,');
+          if (ci > 0) {
+            final bytes = base64Decode(av.substring(ci + 7));
+            await af.writeAsBytes(bytes, flush: true);
+          }
+        } else if (await af.exists()) {
+          await af.delete();
+        }
+      } catch (_) {}
       await File('$chatDir/widget.json').writeAsString(
           jsonEncode(<String, dynamic>{'name': name, 'text': text, 'time': time}),
           flush: true);

@@ -166,6 +166,30 @@ class LunelayWidgetProvider : AppWidgetProvider() {
             rv.setTextViewText(R.id.widget_text, text)
             rv.setTextViewText(R.id.widget_time, time)
             try {
+                val af = File(context.filesDir, "chat/widget_avatar.png")
+                if (af.exists()) {
+                    val bm = android.graphics.BitmapFactory.decodeFile(af.absolutePath)
+                    if (bm != null) {
+                        val side = Math.min(bm.width, bm.height)
+                        val size = 128
+                        val out = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+                        val cv = android.graphics.Canvas(out)
+                        val pt = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                        val sh = android.graphics.BitmapShader(bm, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
+                        val mx = android.graphics.Matrix()
+                        val sc = size.toFloat() / side
+                        mx.setScale(sc, sc)
+                        mx.postTranslate(-(bm.width - side) * sc / 2f, -(bm.height - side) * sc / 2f)
+                        sh.setLocalMatrix(mx)
+                        pt.shader = sh
+                        cv.drawCircle(size / 2f, size / 2f, size / 2f, pt)
+                        rv.setImageViewBitmap(R.id.widget_avatar, out)
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "avatar " + e)
+            }
+            try {
                 val it = Intent(context, MainActivity::class.java)
                 it.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 val flags = if (Build.VERSION.SDK_INT >= 23)
