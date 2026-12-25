@@ -16,6 +16,7 @@ import 'asr.dart';
 import 'memory3d_page.dart';
 import 'reminders.dart';
 import 'proactive_page.dart';
+import 'env_page.dart';
 import 'package:record/record.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -70,6 +71,9 @@ class SettingsPage extends StatelessWidget {
       }),
       _CatItem('主动消息', '到点让角色自己来找你', Icons.waving_hand_outlined, () {
         _open(context, ProactivePage(store: store));
+      }),
+      _CatItem('环境感知', '天气、电量，让角色知道现实状态', Icons.wb_sunny_outlined, () {
+        _open(context, EnvPage(store: store));
       }),
       _CatItem('记忆库（3D）', '每条记忆一颗星，排成一颗心', Icons.favorite_border_rounded, () {
         _open(context, Memory3dPage(store: store));

@@ -14,6 +14,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
 import 'chat_api.dart';
 import 'chat_store.dart';
+import 'env.dart';
 import 'memory_repo.dart';
 import 'chat_view.dart';
 import 'theme.dart';
@@ -767,12 +768,15 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       prevHadSticker = RegExp(r'\[(?:表情|用户发了表情)[:：]').hasMatch(pt);
       break;
     }
+    await EnvStatus.refresh(_store);
+    final envLine = EnvStatus.line;
     final debugInfo = <String, dynamic>{};
     try {
       final res = await ChatApi.stream(
         settings: _store.settings,
         history: snapshot,
         memories: _store.memories,
+        envInfo: envLine,
         onRequest: (d) {
           debugInfo
             ..clear()

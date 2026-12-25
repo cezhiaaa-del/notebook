@@ -16,7 +16,7 @@ class ChatDelta {
 }
 
 class ChatApi {
-  static String buildSystem(Map<String, dynamic> s, {List<Map<String, dynamic>> memories = const [], String userText = '', String lastSticker = '', bool callMode = false, List<Map<String, dynamic>> historyHits = const [], List<Map<String, dynamic>>? pickedMemoriesOut}) {
+  static String buildSystem(Map<String, dynamic> s, {List<Map<String, dynamic>> memories = const [], String userText = '', String lastSticker = '', bool callMode = false, List<Map<String, dynamic>> historyHits = const [], List<Map<String, dynamic>>? pickedMemoriesOut, String envInfo = ''}) {
     final me = (s['nameMe'] ?? '').toString().trim().isEmpty ? '你' : s['nameMe'].toString().trim();
     final he = (s['nameHe'] ?? '').toString().trim().isEmpty ? '助手' : s['nameHe'].toString().trim();
     final en = (s['nameEn'] ?? '').toString().trim().isEmpty ? '助手' : s['nameEn'].toString().trim();
@@ -72,11 +72,14 @@ class ChatApi {
     }
     final callName = en.isNotEmpty ? en : he;
     out.add('（你叫「$callName」，她叫「$me」。以上是你心里本来就在的东西，聊天时让它自然渗在语气和回应里，不要逐条复述，也不要提到「记忆」「设定」这类词。）');
+    if (envInfo.isNotEmpty) {
+      out.add('【设备与环境】$envInfo（这是系统刚读取的真实状态，聊天时可以自然用上，不用逐条复述。）');
+    }
     out.add('【当前时间·最终口径】系统刚从设备读取：现在是北京时间 $bjDate 星期${wdNames[bjNow.weekday - 1]} $bjTime。这是你这一轮真实能看到的时间，不是猜的。凡是写到或问到今天几号、星期几、现在几点，直接按这个回答；不要说“我没有表/没有日历/看不到你手机状态栏”，不要让她报时间给你，不需要调用任何时间工具。若前面任何设定要求先调用 time:get_time，本轮直接跳过，以这里为准。');
     return out.join('\n\n');
   }
 
-  static List<Map<String, dynamic>> buildMessages(Map<String, dynamic> settings, List<Map<String, dynamic>> history, {List<Map<String, dynamic>> memories = const [], bool callMode = false, Map<String, dynamic>? debugOut}) {
+  static List<Map<String, dynamic>> buildMessages(Map<String, dynamic> settings, List<Map<String, dynamic>> history, {List<Map<String, dynamic>> memories = const [], bool callMode = false, Map<String, dynamic>? debugOut, String envInfo = ''}) {
     final msgs = <Map<String, dynamic>>[];
     String lastUser = '';
     for (var i = history.length - 1; i >= 0; i--) {
@@ -107,6 +110,7 @@ class ChatApi {
       callMode: callMode,
       historyHits: historyHits,
       pickedMemoriesOut: pickedMemories,
+      envInfo: envInfo,
     ).trim();
     if (sys.isNotEmpty) msgs.add({'role': 'system', 'content': sys});
     final start = history.length > 30 ? history.length - 30 : 0;
@@ -470,6 +474,7 @@ class ChatApi {
     void Function(void Function() cancel)? onCancelReady,
     void Function(Map<String, dynamic> debug)? onRequest,
     void Function(String status)? onStatus,
+    String envInfo = '',
   }) async {
     final key = (settings['apiKey'] ?? '').toString().trim();
     if (key.isEmpty) throw StateError('还没有填 API Key，请先到旧页面设置里填好。');
@@ -479,7 +484,7 @@ class ChatApi {
     }
     final uri = Uri.parse('$base/chat/completions');
     final debugInfo = <String, dynamic>{};
-    final msgs = buildMessages(settings, history, memories: memories, callMode: callMode, debugOut: debugInfo);
+    final msgs = buildMessages(settings, history, memories: memories, callMode: callMode, debugOut: debugInfo, envInfo: envInfo);
     final webOn = !callMode && settings['webSearch'] != false;
     final webKey = (settings['webSearchKey'] ?? '').toString().trim();
     if (webOn && msgs.isNotEmpty && msgs.first['role'] == 'system') {

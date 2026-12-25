@@ -72,6 +72,16 @@ class MainActivity : FlutterActivity() {
                             } catch (e2: Exception) { result.success(false) }
                         }
                     }
+                    "deviceStatus" -> {
+                        try {
+                            val bm = getSystemService(BATTERY_SERVICE) as? android.os.BatteryManager
+                            val pct = bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+                            val bi = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                            val st = bi?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) ?: -1
+                            val chg = st == android.os.BatteryManager.BATTERY_STATUS_CHARGING || st == android.os.BatteryManager.BATTERY_STATUS_FULL
+                            result.success(mapOf("battery" to pct, "charging" to chg))
+                        } catch (e: Exception) { result.success(null) }
+                    }
                     "scheduleProactive" -> {
                         try {
                             val on = call.argument<Boolean>("on") ?: false
