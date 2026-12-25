@@ -1823,12 +1823,9 @@ class _BackupSettingsState extends State<_BackupSettings> {
   AppTheme get _th => AppTheme.of((widget.store.settings['theme'] ?? 'day').toString());
   String _msg = '备份里不含 API Key，也不含背景图。';
   bool _busy = false;
-  final TextEditingController _paste = TextEditingController();
-  Map<String, String>? _pending;
 
   @override
   void dispose() {
-    _paste.dispose();
     super.dispose();
   }
 
@@ -1960,46 +1957,6 @@ class _BackupSettingsState extends State<_BackupSettings> {
     }
   }
 
-  void _preview() {
-    final t = _paste.text.trim();
-    if (t.isEmpty) {
-      setState(() => _msg = '先把备份文件的 JSON 内容贴进来。');
-      return;
-    }
-    try {
-      final files = Backup.parse(t);
-      setState(() {
-        _pending = files;
-        _msg = '备份共 ${files.length} 个文件。确认后会覆盖现在的聊天记录、记忆和设置（API Key 保留）。';
-      });
-    } catch (e) {
-      setState(() => _msg = '无法识别：$e');
-    }
-  }
-
-  Future<void> _doRestore() async {
-    final root = widget.store.root;
-    final files = _pending;
-    if (root == null || files == null) return;
-    setState(() {
-      _busy = true;
-      _msg = '正在恢复…';
-    });
-    try {
-      final n = await Backup.restore(root, files);
-      await widget.store.load();
-      if (!mounted) return;
-      setState(() {
-        _pending = null;
-        _msg = '已恢复 $n 个文件，重新加载完成。';
-      });
-    } catch (e) {
-      if (mounted) setState(() => _msg = '恢复失败：$e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return _SubScaffold(
@@ -2050,32 +2007,6 @@ class _BackupSettingsState extends State<_BackupSettings> {
           ],
         ),
         const SizedBox(height: 14),
-        _Field(
-          label: '从备份恢复',
-          hint: '把备份 JSON 内容贴进来，再点下面预览',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextField(
-                controller: _paste,
-                maxLines: 5,
-                decoration: _deco(theme: _th).copyWith(hintText: '{"app":"chat-backup",...}'),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  OutlinedButton(onPressed: _preview, child: const Text('预览备份', style: TextStyle(fontSize: 13))),
-                  const SizedBox(width: 10),
-                  if (_pending != null)
-                    TextButton(
-                      onPressed: _busy ? null : _doRestore,
-                      child: Text('确认恢复', style: TextStyle(fontSize: 13, color: _th.accent)),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(10),

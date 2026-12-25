@@ -132,11 +132,15 @@ class Backup {
   }
 
   /// 恢复：覆盖对应文件，但保留现在的 apiKey 与联网 Key
+  static bool _isSecretName(String k) {
+    final l = k.toLowerCase();
+    return l.contains('key') || l.contains('secret') || l.endsWith('token') || l.contains('authorization');
+  }
   static void _stripKeys(dynamic o) {
     if (o is Map) {
       final rm = <dynamic>[];
       o.forEach((k, v) {
-        if (k.toString().toLowerCase().contains('key')) {
+        if (_isSecretName(k.toString())) {
           rm.add(k);
         } else {
           _stripKeys(v);
@@ -159,7 +163,7 @@ class Backup {
         final o = jsonDecode(await sf.readAsString());
         if (o is Map) {
           o.forEach((k, v) {
-            if (k.toString().toLowerCase().contains('key')) keepKeys[k.toString()] = v;
+            if (_isSecretName(k.toString())) keepKeys[k.toString()] = v;
           });
         }
       }
