@@ -458,12 +458,26 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       _showCount = 80;
     });
     if (text.isNotEmpty || add.isNotEmpty) {
-      _focus.requestFocus();
       _jumpToBottom();
+      final auto = _store.settings['shareAuto'] != false;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已接收分享内容'), duration: Duration(milliseconds: 1100), behavior: SnackBarBehavior.floating),
+        SnackBar(content: Text(auto ? '已接收分享内容，正在发送…' : '已接收分享内容'), duration: const Duration(milliseconds: 1100), behavior: SnackBarBehavior.floating),
       );
+      if (auto) {
+        unawaited(_autoSendShared());
+      } else {
+        _focus.requestFocus();
+      }
     }
+  }
+  Future<void> _autoSendShared() async {
+    for (var i = 0; i < 50 && _loading; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    if (!mounted || _busy) return;
+    await Future<void>.delayed(const Duration(milliseconds: 180));
+    if (!mounted || _busy) return;
+    await _send();
   }
 
   Future<void> _pickImage() async {

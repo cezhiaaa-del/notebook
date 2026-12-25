@@ -478,6 +478,7 @@ class _DisplaySettingsState extends State<_DisplaySettings> {
   bool _thinkOpen = false;
   bool _notifyOn = true;
   bool _notifyPreview = true;
+  bool _shareAuto = true;
   String _motion = 'on';
   String _font = 'sys';
   String _fs = 'm';
@@ -492,6 +493,7 @@ class _DisplaySettingsState extends State<_DisplaySettings> {
     _thinkOpen = s['thinkOpen'] == true;
     _notifyOn = s['notifyOn'] != false;
     _notifyPreview = s['notifyPreview'] != false;
+    _shareAuto = s['shareAuto'] != false;
     _motion = (s['motion'] ?? 'on').toString();
     _font = (s['font'] ?? 'sys').toString();
     _fs = (s['fs'] ?? 'm').toString();
@@ -505,6 +507,7 @@ class _DisplaySettingsState extends State<_DisplaySettings> {
     s['thinkOpen'] = _thinkOpen;
     s['notifyOn'] = _notifyOn;
     s['notifyPreview'] = _notifyPreview;
+    s['shareAuto'] = _shareAuto;
     s['motion'] = _motion;
     s['font'] = _font;
     s['fs'] = _fs;
@@ -573,6 +576,14 @@ class _DisplaySettingsState extends State<_DisplaySettings> {
           value: _notifyOn,
           activeColor: _th.accent,
           onChanged: (v) => setState(() => _notifyOn = v),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text('分享后自动发送', style: TextStyle(fontSize: 14, color: _th.ink)),
+          subtitle: Text('从别的 App 分享进来时直接发出，不用再点发送', style: TextStyle(fontSize: 12, color: _th.soft)),
+          value: _shareAuto,
+          activeColor: _th.accent,
+          onChanged: (v) => setState(() => _shareAuto = v),
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
