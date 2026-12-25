@@ -56,6 +56,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   final _focus = FocusNode();
   bool _loading = true;
   bool _busy = false;
+  Timer? _idleTimer;
   String _webStatus = '';
   bool _pendingReply = false;
   String? _error;
@@ -93,13 +94,23 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       unawaited(NotifyService.cancel());
       unawaited(_syncProactive());
       unawaited(WidgetCard.goOnline());
+      _resetIdle();
     } else if (st == AppLifecycleState.paused) {
+      _idleTimer?.cancel();
       unawaited(WidgetCard.goOffline());
     }
   }
 
+  void _resetIdle() {
+    _idleTimer?.cancel();
+    _idleTimer = Timer(const Duration(minutes: 3), () {
+      unawaited(WidgetCard.goIdle());
+    });
+  }
+
   @override
   void dispose() {
+    _idleTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _paintTimer?.cancel();
     _recTimer?.cancel();
@@ -878,6 +889,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       _live = null;
       _busy = false;
       unawaited(WidgetCard.goOnline());
+      _resetIdle();
       if (mounted) setState(() {});
       if (_nearBottom) _scrollToBottom();
       if (_pendingReply) {

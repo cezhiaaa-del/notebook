@@ -77,4 +77,10 @@ class WidgetCard {
     _statusTime = DateTime.now().millisecondsSinceEpoch;
     await _write();
   }
+
+  /// 前台闲置时切到「发呆中」（仅在真正在线、不在忙时）。
+  static Future<void> goIdle() async {
+    if (_kind != 'online' || _status != '在线') return;
+    await setStatus('发呆中', 'online');
+  }
 }
