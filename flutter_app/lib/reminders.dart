@@ -90,6 +90,7 @@ const List<List<String>> reminderRepeatOptions = [
   ['weekly', '每周'],
   ['monthly', '每月'],
   ['custom', '自定义'],
+  ['interval', '每 N 天'],
 ];
 
 String reminderRepeatLabel(String repeat) {
@@ -99,6 +100,14 @@ String reminderRepeatLabel(String repeat) {
   return '不重复';
 }
 
+String reminderRepeatText(String repeat, List<int> days) {
+  if (repeat == 'interval') {
+    final n = days.isNotEmpty ? days.first : 1;
+    return n <= 1 ? '每天' : '每$n天';
+  }
+  if (repeat == 'custom') return reminderDaysLabel(days);
+  return reminderRepeatLabel(repeat);
+}
 String reminderDaysLabel(List<int> days) {
   const names = ['一', '二', '三', '四', '五', '六', '日'];
   final ds = days.toSet().where((d) => d >= 1 && d <= 7).toList()..sort();
@@ -115,6 +124,16 @@ int reminderNextAt(int at, String repeat, int now, [List<int>? days]) {
   final d = DateTime.fromMillisecondsSinceEpoch(at);
   var cur = d;
   var guard = 0;
+  if (repeat == 'interval') {
+    var n = (days != null && days.isNotEmpty) ? days.first : 1;
+    if (n < 1) n = 1;
+    if (n > 365) n = 365;
+    while (cur.millisecondsSinceEpoch <= now && guard < 5000) {
+      guard++;
+      cur = DateTime(cur.year, cur.month, cur.day + n, cur.hour, cur.minute);
+    }
+    return cur.millisecondsSinceEpoch > now ? cur.millisecondsSinceEpoch : 0;
+  }
   if (repeat == 'custom') {
     final ds = (days ?? <int>[]).toSet();
     if (ds.isEmpty) return 0;
@@ -284,6 +303,13 @@ class _RemindersPageState extends State<RemindersPage> {
     if (repeat == 'daily') return true;
     if (repeat == 'weekly') return target.weekday == start.weekday;
     if (repeat == 'monthly') return target.day == start.day;
+    if (repeat == 'interval') {
+      final raw = it['days'];
+      final n = (raw is List && raw.isNotEmpty) ? (raw.first as num).toInt() : 1;
+      final step = n < 1 ? 1 : n;
+      final diff = target.difference(start).inDays;
+      return diff >= 0 && diff % step == 0;
+    }
     if (repeat == 'custom') {
       final raw = it['days'];
       final ds = raw is List ? raw.map((e) => (e as num).toInt()).toSet() : <int>{};
@@ -438,7 +464,7 @@ class _RemindersPageState extends State<RemindersPage> {
                                   dense: true,
                                   title: Text(title, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: th.ink)),
                                   subtitle: Text(
-                                    '${fmtReminderTime(nextAt > 0 ? nextAt : at)}${repeat != 'none' ? ' · ${repeat == 'custom' ? reminderDaysLabel(days) : reminderRepeatLabel(repeat)}' : ''}',
+                                    '${fmtReminderTime(nextAt > 0 ? nextAt : at)}${repeat != 'none' ? ' · ${reminderRepeatText(repeat, days)}' : ''}',
                                     style: TextStyle(fontSize: 12, color: th.soft),
                                   ),
                                   trailing: Icon(Icons.edit_outlined, size: 18, color: th.soft),
@@ -558,7 +584,7 @@ class _RemindersPageState extends State<RemindersPage> {
                                             child: Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                                               decoration: BoxDecoration(color: th.accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
-                                              child: Text(repeat == 'custom' ? reminderDaysLabel(days) : reminderRepeatLabel(repeat), style: TextStyle(fontSize: 11, color: th.accent, fontWeight: FontWeight.w600)),
+                                              child: Text(reminderRepeatText(repeat, days), style: TextStyle(fontSize: 11, color: th.accent, fontWeight: FontWeight.w600)),
                                             ),
                                           ),
                                           if (overdue) Padding(padding: const EdgeInsets.only(left: 6), child: Text('已过期', style: TextStyle(fontSize: 11.5, color: th.danger))),
@@ -603,6 +629,7 @@ class _ReminderEditSheetState extends State<_ReminderEditSheet> {
   String _repeat = 'none';
   final Set<int> _days = <int>{1, 2, 3, 4, 5};
   int _snoozeMin = 10;
+  int _intervalDays = 2;
   String _ringtoneUri = '';
   String _ringtoneName = '默认闹钟铃声';
 
@@ -623,6 +650,10 @@ class _ReminderEditSheetState extends State<_ReminderEditSheet> {
         _days.clear();
         for (final d in rawDays) {
           if (d is num) _days.add(d.toInt());
+        }
+        if (_repeat == 'interval' && rawDays.isNotEmpty && rawDays.first is num) {
+          final iv = (rawDays.first as num).toInt();
+          if (iv >= 1 && iv <= 365) _intervalDays = iv;
         }
       }
       _snoozeMin = (it['snoozeMin'] is num) ? (it['snoozeMin'] as num).toInt() : 10;
@@ -670,6 +701,12 @@ class _ReminderEditSheetState extends State<_ReminderEditSheet> {
       );
       return;
     }
+    if (_repeat == 'interval' && (_intervalDays < 1 || _intervalDays > 365)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('间隔天数要在 1 到 365 之间'), duration: Duration(milliseconds: 1200), behavior: SnackBarBehavior.floating),
+      );
+      return;
+    }
     if (_repeat == 'custom' && _days.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('先选周几提醒'), duration: Duration(milliseconds: 1200), behavior: SnackBarBehavior.floating),
@@ -681,7 +718,7 @@ class _ReminderEditSheetState extends State<_ReminderEditSheet> {
       'note': _note.text.trim(),
       'at': _when.millisecondsSinceEpoch,
       'repeat': _repeat,
-      'days': _days.toList()..sort(),
+      'days': _repeat == 'interval' ? <int>[_intervalDays.clamp(1, 365)] : (_days.toList()..sort()),
       'snoozeMin': _snoozeMin,
       'ringtoneUri': _ringtoneUri,
       'ringtoneName': _ringtoneName,
@@ -799,6 +836,24 @@ class _ReminderEditSheetState extends State<_ReminderEditSheet> {
                     onSelected: (v) => setState(() { if (v) _days.add(d); else _days.remove(d); }),
                   );
                 }),
+              ),
+            ],
+            if (_repeat == 'interval') ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Text('每', style: TextStyle(fontSize: 14, color: th.ink)),
+                  IconButton(
+                    icon: const Icon(Icons.remove_circle_outline_rounded),
+                    onPressed: _intervalDays > 1 ? () => setState(() => _intervalDays--) : null,
+                  ),
+                  Text('$_intervalDays 天', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: th.ink)),
+                  IconButton(
+                    icon: const Icon(Icons.add_circle_outline_rounded),
+                    onPressed: _intervalDays < 365 ? () => setState(() => _intervalDays++) : null,
+                  ),
+                  Text('提醒一次', style: TextStyle(fontSize: 13.5, color: th.soft)),
+                ],
               ),
             ],
             const SizedBox(height: 18),

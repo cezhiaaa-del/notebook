@@ -578,7 +578,13 @@ class ReminderReceiver : android.content.BroadcastReceiver() {
             val cal = java.util.Calendar.getInstance()
             cal.timeInMillis = at
             var guard = 0
-            if (repeat == "custom") {
+            if (repeat == "interval") {
+                val n = (days.trim().toIntOrNull() ?: 1).coerceIn(1, 365)
+                while (cal.timeInMillis <= now && guard < 5000) {
+                    guard++
+                    cal.add(java.util.Calendar.DAY_OF_YEAR, n)
+                }
+            } else if (repeat == "custom") {
                 val ds = days.split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it in 1..7 }.toSet()
                 if (ds.isEmpty()) return 0L
                 while (cal.timeInMillis <= now && guard < 5000) {
