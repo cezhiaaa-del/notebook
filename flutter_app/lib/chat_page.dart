@@ -1015,10 +1015,19 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   }
 
   Widget _moreAction(AppTheme theme) {
+    Widget row(IconData ic, String label) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(ic, size: 19, color: theme.soft),
+        const SizedBox(width: 10),
+        Text(label, style: TextStyle(fontSize: 14, color: theme.ink)),
+      ],
+    );
     return PopupMenuButton<String>(
       tooltip: '更多',
+      position: PopupMenuPosition.under,
+      offset: const Offset(0, 4),
       padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
       icon: Icon(Icons.more_horiz_rounded, size: 22, color: theme.accent),
       color: theme.paper2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -1028,9 +1037,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         if (v == 'sleep') _openSleep();
       },
       itemBuilder: (context) => [
-        PopupMenuItem(value: 'memory', child: Row(children: [Icon(Icons.favorite_border_rounded, size: 19, color: theme.soft), const SizedBox(width: 10), Text('记忆库', style: TextStyle(fontSize: 14, color: theme.ink))])),
-        PopupMenuItem(value: 'music', child: Row(children: [Icon(Icons.music_note_rounded, size: 19, color: theme.soft), const SizedBox(width: 10), Text('音乐', style: TextStyle(fontSize: 14, color: theme.ink))])),
-        PopupMenuItem(value: 'sleep', child: Row(children: [Icon(Icons.nightlight_round, size: 19, color: theme.soft), const SizedBox(width: 10), Text('睡前模式', style: TextStyle(fontSize: 14, color: theme.ink))])),
+        PopupMenuItem<String>(value: 'memory', height: 42, padding: const EdgeInsets.symmetric(horizontal: 14), child: row(Icons.favorite_border_rounded, '记忆库')),
+        PopupMenuItem<String>(value: 'sleep', height: 42, padding: const EdgeInsets.symmetric(horizontal: 14), child: row(Icons.nightlight_round, '睡前模式')),
+        PopupMenuItem<String>(value: 'music', height: 42, padding: const EdgeInsets.symmetric(horizontal: 14), child: row(Icons.music_note_rounded, '音乐')),
       ],
     );
   }
