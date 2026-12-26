@@ -2367,6 +2367,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         context,
         controller: _input,
         theme: theme,
+        statusBarHeight: MediaQuery.of(context).padding.top,
         onSend: _send,
         onPickImage: _pickImage,
         onOpenStickers: _openStickers,

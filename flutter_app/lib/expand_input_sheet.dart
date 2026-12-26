@@ -6,6 +6,7 @@ Future<void> showExpandInputSheet(
   BuildContext context, {
   required TextEditingController controller,
   required AppTheme theme,
+  required double statusBarHeight,
   required VoidCallback onSend,
   VoidCallback? onPickImage,
   VoidCallback? onOpenStickers,
@@ -20,8 +21,8 @@ Future<void> showExpandInputSheet(
     builder: (ctx) {
       final mq = MediaQuery.of(ctx);
       final keyboard = mq.viewInsets.bottom;
-      final maxH = mq.size.height - keyboard - mq.padding.top - 6;
-      final sheetH = math.min(mq.size.height * 0.66, math.max(240.0, maxH));
+      final maxH = mq.size.height - keyboard - statusBarHeight - 8;
+      final sheetH = math.min(mq.size.height * 0.66, maxH < 0 ? 0.0 : maxH);
       return Padding(
         padding: EdgeInsets.only(bottom: keyboard),
         child: SizedBox(
@@ -145,14 +146,14 @@ class _ExpandInputSheetState extends State<ExpandInputSheet> {
                           ),
                         Column(
                           children: [
-                            SizedBox(height: 44, child: _topBar(theme, ward, chars)),
+                            SizedBox(height: ward ? 58 : 44, child: _topBar(theme, ward, chars)),
                             Expanded(child: _writingArea(theme, ward)),
                             SizedBox(height: 56, child: _bottomBar(theme, ward, canSend)),
                           ],
                         ),
                         if (ward)
                           Positioned(
-                            top: 0,
+                            top: 4,
                             left: 0,
                             right: 0,
                             child: IgnorePointer(
@@ -168,14 +169,20 @@ class _ExpandInputSheetState extends State<ExpandInputSheet> {
                                       border: Border.all(color: const Color(0x337A1824)),
                                       boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 3, offset: Offset(0, 1))],
                                     ),
-                                    alignment: Alignment.center,
-                                    child: Container(
-                                      width: 22,
-                                      height: 8,
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFD9C4AD),
-                                        borderRadius: BorderRadius.circular(2),
-                                      ),
+                                    child: Stack(
+                                      alignment: Alignment.center,
+                                      children: [
+                                        Container(
+                                          width: 22,
+                                          height: 8,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFD9C4AD),
+                                            borderRadius: BorderRadius.circular(2),
+                                          ),
+                                        ),
+                                        Positioned(left: 8, child: _bandageHoles()),
+                                        Positioned(right: 8, child: _bandageHoles()),
+                                      ],
                                     ),
                                   ),
                                 ),
@@ -196,7 +203,7 @@ class _ExpandInputSheetState extends State<ExpandInputSheet> {
 
   Widget _topBar(AppTheme theme, bool ward, int chars) {
     return Padding(
-      padding: const EdgeInsets.only(left: 16, right: 4),
+      padding: EdgeInsets.only(left: 16, right: 4, top: ward ? 24 : 0),
       child: Row(
         children: [
           Expanded(
@@ -212,6 +219,8 @@ class _ExpandInputSheetState extends State<ExpandInputSheet> {
           Text('$chars', style: TextStyle(fontSize: 12, color: theme.soft.withValues(alpha: 0.8))),
           IconButton(
             tooltip: '收起',
+            padding: EdgeInsets.zero,
+            constraints: BoxConstraints.tightFor(width: 40, height: ward ? 34 : 44),
             icon: Icon(Icons.keyboard_arrow_down_rounded, size: 25, color: theme.ink),
             onPressed: () => Navigator.of(context).maybePop(),
           ),
@@ -301,6 +310,21 @@ class _ExpandInputSheetState extends State<ExpandInputSheet> {
   }
 }
 
+Widget _bandageHoles() {
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    children: List.generate(3, (i) => Container(
+      width: 2.5,
+      height: 2.5,
+      margin: const EdgeInsets.symmetric(vertical: 1.2),
+      decoration: const BoxDecoration(
+        color: Color(0x557A1824),
+        shape: BoxShape.circle,
+      ),
+    )),
+  );
+}
+
 class _WardPaperPainter extends CustomPainter {
   final double fillHeight;
   const _WardPaperPainter({required this.fillHeight});
@@ -312,7 +336,7 @@ class _WardPaperPainter extends CustomPainter {
     final linePaint = Paint()
       ..color = const Color(0xFFA9B8AE).withValues(alpha: 0.35)
       ..strokeWidth = 1;
-    for (double y = 44 + lineH; y < size.height; y += lineH) {
+    for (double y = 58 + lineH; y < size.height; y += lineH) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), linePaint);
     }
     // 液面：暗红 18%，上沿波浪，位于文字最底层
