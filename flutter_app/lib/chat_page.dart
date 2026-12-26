@@ -1014,6 +1014,26 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     );
   }
 
+  Widget _moreAction(AppTheme theme) {
+    return PopupMenuButton<String>(
+      tooltip: '更多',
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+      icon: Icon(Icons.more_horiz_rounded, size: 22, color: theme.accent),
+      color: theme.paper2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      onSelected: (v) {
+        if (v == 'memory') _openMemory();
+        if (v == 'music') _openMusic();
+        if (v == 'sleep') _openSleep();
+      },
+      itemBuilder: (context) => [
+        PopupMenuItem(value: 'memory', child: Row(children: [Icon(Icons.favorite_border_rounded, size: 19, color: theme.soft), const SizedBox(width: 10), Text('记忆库', style: TextStyle(fontSize: 14, color: theme.ink))])),
+        PopupMenuItem(value: 'music', child: Row(children: [Icon(Icons.music_note_rounded, size: 19, color: theme.soft), const SizedBox(width: 10), Text('音乐', style: TextStyle(fontSize: 14, color: theme.ink))])),
+        PopupMenuItem(value: 'sleep', child: Row(children: [Icon(Icons.nightlight_round, size: 19, color: theme.soft), const SizedBox(width: 10), Text('睡前模式', style: TextStyle(fontSize: 14, color: theme.ink))])),
+      ],
+    );
+  }
   Widget _topAction(IconData icon, String tip, VoidCallback? onTap, AppTheme theme) {
     final btn = IconButton(
       tooltip: tip,
@@ -1162,11 +1182,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         leading: null,
         actions: [
           _topAction(Icons.phone_in_talk_outlined, '语音通话', _loading ? null : _openCall, theme),
-          _topAction(Icons.favorite_border_rounded, '记忆库', _loading ? null : _openMemory, theme),
-          _topAction(Icons.nightlight_round, '睡前模式', _loading ? null : _openSleep, theme),
-          _topAction(Icons.music_note_rounded, '音乐', _loading ? null : _openMusic, theme),
+
           _topAction(Icons.search_rounded, '搜索聊天记录', _loading ? null : _openSearch, theme),
+
           _topAction(Icons.settings_outlined, '设置', _loading ? null : _openSettings, theme),
+
+          _moreAction(theme),
           const SizedBox(width: 8),
         ],
       ),
@@ -1634,10 +1655,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                   ),
                 ),
                 _topAction(Icons.phone_in_talk_outlined, '语音通话', _loading ? null : _openCall, theme),
-                _topAction(Icons.favorite_border_rounded, '记忆库', _loading ? null : _openMemory, theme),
-                _topAction(Icons.music_note_rounded, '音乐', _loading ? null : _openMusic, theme),
+
                 _topAction(Icons.search_rounded, '搜索聊天记录', _loading ? null : _openSearch, theme),
+
                 _topAction(Icons.settings_outlined, '设置', _loading ? null : _openSettings, theme),
+
+                _moreAction(theme),
               ],
             ),
             const SizedBox(height: 5),
@@ -1823,10 +1846,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 _topAction(Icons.phone_in_talk_outlined, '语音通话', _loading ? null : _openCall, theme),
-                _topAction(Icons.favorite_border_rounded, '记忆库', _loading ? null : _openMemory, theme),
-                _topAction(Icons.music_note_rounded, '音乐', _loading ? null : _openMusic, theme),
+
                 _topAction(Icons.search_rounded, '搜索聊天记录', _loading ? null : _openSearch, theme),
+
                 _topAction(Icons.settings_outlined, '设置', _loading ? null : _openSettings, theme),
+
+                _moreAction(theme),
               ],
             ),
             const SizedBox(height: 4),
@@ -1982,10 +2007,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _topAction(Icons.phone_in_talk_outlined, '语音通话', _loading ? null : _openCall, theme),
-                  _topAction(Icons.favorite_border_rounded, '记忆库', _loading ? null : _openMemory, theme),
-                  _topAction(Icons.music_note_rounded, '音乐', _loading ? null : _openMusic, theme),
+
                   _topAction(Icons.search_rounded, '搜索聊天记录', _loading ? null : _openSearch, theme),
+
                   _topAction(Icons.settings_outlined, '设置', _loading ? null : _openSettings, theme),
+
+                  _moreAction(theme),
                 ],
               ),
             ),
