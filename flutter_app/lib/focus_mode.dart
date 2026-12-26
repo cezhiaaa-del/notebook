@@ -188,6 +188,35 @@ class FocusMode {
   }
 }
 
+class _FocusRingPainter extends CustomPainter {
+  final double progress;
+  final Color track;
+  final Color arc;
+  _FocusRingPainter({required this.progress, required this.track, required this.arc});
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final stroke = size.shortestSide * 0.028;
+    final radius = (size.shortestSide - stroke) / 2;
+    final bg = Paint()
+      ..color = track
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke;
+    canvas.drawCircle(center, radius, bg);
+    final fg = Paint()
+      ..color = arc
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+    final sweep = (progress.clamp(0.0, 1.0)) * 6.283185307179586;
+    if (sweep > 0) {
+      canvas.drawArc(Rect.fromCircle(center: center, radius: radius), -1.5707963267948966, sweep, false, fg);
+    }
+  }
+  @override
+  bool shouldRepaint(covariant _FocusRingPainter old) => old.progress != progress || old.arc != arc || old.track != track;
+}
+
 class FocusModePage extends StatefulWidget {
   final ChatStore store;
   final VoidCallback? onFinished;
@@ -276,108 +305,173 @@ class _FocusModePageState extends State<FocusModePage> {
     final active = st == 'running' || st == 'paused';
     final left = FocusMode.remainMsOf(widget.store.settings);
     final mins = int.tryParse((c['minutes'] ?? 25).toString()) ?? 25;
-    return Scaffold(
-      appBar: AppBar(title: const Text('一起专注')),
-      body: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            if (!active) ...[
-              const SizedBox(height: 18),
-              const Text('选一个专注时长', style: TextStyle(fontSize: 15)),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 10,
-                children: [25, 45, 60].map((m) {
-                  return ChoiceChip(
-                    label: Text('$m 分钟'),
-                    selected: !_customMode && _selectedPreset == m,
-                    onSelected: (_) => setState(() {
-                      _customMode = false;
-                      _selectedPreset = m;
-                    }),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  FilterChip(
-                    label: const Text('自定义'),
-                    selected: _customMode,
-                    onSelected: (_) => setState(() {
-                      _customMode = true;
-                      _selectedPreset = null;
-                    }),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: _custom,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(hintText: '输入分钟数', suffixText: '分钟', isDense: true),
-                      onTap: () => setState(() {
+    final screenW = MediaQuery.sizeOf(context).width;
+    final scheme = Theme.of(context).colorScheme;
+
+    if (!active) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('一起专注')),
+        body: SizedBox.expand(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(20, MediaQuery.sizeOf(context).height * 0.12, 20, 28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                const Text('选一个专注时长', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 22),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 12,
+                  runSpacing: 10,
+                  children: [25, 45, 60].map((m) {
+                    return ChoiceChip(
+                      label: Text('$m 分钟'),
+                      selected: !_customMode && _selectedPreset == m,
+                      onSelected: (_) => setState(() {
+                        _customMode = false;
+                        _selectedPreset = m;
+                      }),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    FilterChip(
+                      label: const Text('自定义'),
+                      selected: _customMode,
+                      onSelected: (_) => setState(() {
                         _customMode = true;
                         _selectedPreset = null;
                       }),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 30),
-              FilledButton.icon(
-                onPressed: () {
-                  final m = _customMode ? (int.tryParse(_custom.text.trim()) ?? 0) : (_selectedPreset ?? 25);
-                  if (m <= 0 || m > 600) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('请输入 1～600 的分钟数')));
-                    return;
-                  }
-                  _start(m);
-                },
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: const Text('开始'),
-              ),
-            ] else ...[
-              const SizedBox(height: 60),
-              Text(st == 'paused' ? '已暂停' : '一起专注中', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 18),
-              Text(FocusMode.fmtRemain(left), style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w300, fontFeatures: [FontFeature.tabularFigures()])),
-              const SizedBox(height: 8),
-              Text('本次设定 $mins 分钟', style: const TextStyle(fontSize: 13, color: Colors.grey)),
-              const SizedBox(height: 34),
-              Wrap(
-                spacing: 12,
-                children: [
-                  if (st == 'running')
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        await FocusMode.pause(widget.store);
-                        if (mounted) setState(() {});
-                      },
-                      icon: const Icon(Icons.pause_rounded),
-                      label: const Text('暂停'),
-                    )
-                  else
-                    FilledButton.icon(
-                      onPressed: () async {
-                        await FocusMode.resume(widget.store);
-                        if (mounted) setState(() {});
-                      },
-                      icon: const Icon(Icons.play_arrow_rounded),
-                      label: const Text('继续'),
+                    const SizedBox(width: 12),
+                    SizedBox(
+                      width: 170,
+                      child: TextField(
+                        controller: _custom,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(hintText: '输入分钟数', suffixText: '分钟', isDense: true),
+                        onTap: () => setState(() {
+                          _customMode = true;
+                          _selectedPreset = null;
+                        }),
+                      ),
                     ),
-                  TextButton.icon(
-                    onPressed: _finishing ? null : () => _finish(completed: false),
-                    icon: const Icon(Icons.stop_circle_outlined),
-                    label: const Text('结束'),
+                  ],
+                ),
+                const SizedBox(height: 36),
+                SizedBox(
+                  width: double.infinity,
+                  height: 56,
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      final m = _customMode ? (int.tryParse(_custom.text.trim()) ?? 0) : (_selectedPreset ?? 25);
+                      if (m <= 0 || m > 600) {
+                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('请输入 1～600 的分钟数')));
+                        return;
+                      }
+                      _start(m);
+                    },
+                    icon: const Icon(Icons.play_arrow_rounded, size: 24),
+                    label: const Text('开始', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final totalMs = mins * 60 * 1000;
+    final progress = totalMs <= 0 ? 0.0 : (1.0 - (left / totalMs)).clamp(0.0, 1.0);
+    final ringSize = (screenW * 0.72).clamp(180.0, 420.0);
+    return Scaffold(
+      appBar: AppBar(title: const Text('一起专注')),
+      body: SizedBox.expand(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                st == 'paused' ? '已暂停' : '一起专注中',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 26),
+              SizedBox(
+                width: ringSize,
+                height: ringSize,
+                child: CustomPaint(
+                  painter: _FocusRingPainter(
+                    progress: progress,
+                    track: scheme.outlineVariant.withValues(alpha: 0.35),
+                    arc: scheme.primary,
+                  ),
+                  child: Center(
+                    child: Text(
+                      FocusMode.fmtRemain(left),
+                      maxLines: 1,
+                      style: TextStyle(fontSize: ringSize * 0.21, fontWeight: FontWeight.w300, fontFeatures: const [FontFeature.tabularFigures()]),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text('本次设定 $mins 分钟', textAlign: TextAlign.center, style: const TextStyle(fontSize: 14.5, color: Colors.grey)),
+              const SizedBox(height: 34),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    width: (screenW - 36 - 14) / 2,
+                    height: 54,
+                    child: st == 'running'
+                        ? OutlinedButton.icon(
+                            onPressed: () async {
+                              await FocusMode.pause(widget.store);
+                              if (mounted) setState(() {});
+                            },
+                            icon: const Icon(Icons.pause_rounded, size: 22),
+                            label: const Text('暂停', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                          )
+                        : FilledButton.icon(
+                            onPressed: () async {
+                              await FocusMode.resume(widget.store);
+                              if (mounted) setState(() {});
+                            },
+                            icon: const Icon(Icons.play_arrow_rounded, size: 22),
+                            label: const Text('继续', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                          ),
+                  ),
+                  const SizedBox(width: 14),
+                  SizedBox(
+                    width: (screenW - 36 - 14) / 2,
+                    height: 54,
+                    child: OutlinedButton.icon(
+                      onPressed: _finishing ? null : () => _finish(completed: false),
+                      icon: const Icon(Icons.stop_circle_outlined, size: 22),
+                      label: const Text('结束', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 22),
-              const Text('专注期间 Ash 不会主动发消息，到点会提醒你。', style: TextStyle(fontSize: 12, color: Colors.grey), textAlign: TextAlign.center),
+              const SizedBox(height: 26),
+              const SizedBox(
+                width: double.infinity,
+                child: Text(
+                  '专注期间 Ash 不会主动发消息，到点会提醒你。',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 14, height: 1.6, color: Colors.grey),
+                ),
+              ),
             ],
-          ],
+          ),
         ),
       ),
     );
