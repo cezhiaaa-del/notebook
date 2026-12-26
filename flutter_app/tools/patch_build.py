@@ -118,6 +118,11 @@ if 'ProactiveReceiver' not in s:
     prec += '        <service android:name="com.feather.notebook.ProactiveService" android:exported="false" android:foregroundServiceType="dataSync" />\n'
     if '</application>' in s:
         s = s.replace('</application>', prec + '    </application>', 1)
+# 一起专注结束提醒 Receiver
+if 'FocusDoneReceiver' not in s:
+    frec = '        <receiver android:name="com.feather.notebook.FocusDoneReceiver" android:exported="false" />\n'
+    if '</application>' in s:
+        s = s.replace('</application>', frec + '    </application>', 1)
 # 无障碍服务声明（手机操作用）
 svc_decl = ""
 if 'LunelayAccessibilityService' not in s:

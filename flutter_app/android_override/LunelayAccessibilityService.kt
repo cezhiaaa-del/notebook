@@ -153,6 +153,7 @@ class LunelayWidgetProvider : AppWidgetProvider() {
             var status = "在线"
             var kind = "online"
             var statusTime = 0L
+            var focusEndAt = 0L
             try {
                 val f = File(context.filesDir, "chat/widget.json")
                 if (f.exists()) {
@@ -162,11 +163,23 @@ class LunelayWidgetProvider : AppWidgetProvider() {
                     status = j.optString("status", status)
                     kind = j.optString("kind", kind)
                     statusTime = j.optLong("statusTime", 0L)
+                    focusEndAt = j.optLong("focusEndAt", 0L)
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "read " + e)
             }
             var showStatus = status
+            if (focusEndAt > 0L) {
+                val left = focusEndAt - System.currentTimeMillis()
+                if (left > 0L) {
+                    val sec = ((left + 999L) / 1000L).toInt()
+                    showStatus = String.format("一起专注中 · %02d:%02d", sec / 60, sec % 60)
+                    kind = "busy"
+                } else {
+                    showStatus = "在线"
+                    kind = "online"
+                }
+            }
             if (kind == "offline") {
                 val cal = java.util.Calendar.getInstance()
                 if (statusTime > 0L) cal.timeInMillis = statusTime

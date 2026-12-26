@@ -31,6 +31,7 @@ import 'html_preview.dart';
 import 'old_pages_page.dart';
 import 'music_page.dart';
 import 'sleep_mode.dart';
+import 'focus_mode.dart';
 import 'vision.dart';
 import 'asr.dart';
 import 'settings_page.dart';
@@ -89,6 +90,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       unawaited(_checkProactive());
       unawaited(_checkDaily());
       unawaited(_checkSleep());
+      unawaited(_checkFocus());
     });
   }
 
@@ -98,11 +100,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     if (st == AppLifecycleState.resumed) {
       unawaited(NotifyService.cancel());
       unawaited(_syncProactive());
-      unawaited(WidgetCard.goOnline());
+      if (!FocusMode.isActive(_store.settings)) unawaited(WidgetCard.goOnline());
+      unawaited(_checkFocus());
       _resetIdle();
     } else if (st == AppLifecycleState.paused) {
       _idleTimer?.cancel();
-      unawaited(WidgetCard.goOffline());
+      if (!FocusMode.isActive(_store.settings)) unawaited(WidgetCard.goOffline());
     }
   }
 
@@ -186,6 +189,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     } catch (_) {}
     if (_loading || _busy || _proactiveChecking) return;
     if (_store.settings['proactiveOn'] != true) return;
+    if (FocusMode.isActive(_store.settings)) return;
     if ((_store.settings['apiKey'] ?? '').toString().trim().isEmpty) return;
     final rawTimes = _store.settings['proactiveTimes'];
     final times = rawTimes is List
@@ -942,6 +946,21 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       _sleepOpen = false;
     }
   }
+  Future<void> _openFocus() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => FocusModePage(store: _store, onFinished: () { if (mounted) setState(() {}); }),
+    ));
+    if (mounted) setState(() {});
+  }
+  Future<void> _checkFocus() async {
+    if (_loading) return;
+    final c = FocusMode.cfgOf(_store.settings);
+    if ((c['state'] ?? '') == 'running' && FocusMode.remainMsOf(_store.settings) <= 0) {
+      await FocusMode.finish(_store, completed: true);
+      await FocusMode.restoreNativeProactive(_store);
+      if (mounted) setState(() {});
+    }
+  }
   Future<void> _checkSleep() async {
     if (_sleepOpen || _loading) return;
     try {
@@ -1023,7 +1042,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         Text(label, style: TextStyle(fontSize: 14, color: theme.ink)),
       ],
     );
-    return PopupMenuButton<String>(
+    final btn = PopupMenuButton<String>(
       tooltip: '更多',
       position: PopupMenuPosition.under,
       offset: const Offset(0, 4),
@@ -1033,15 +1052,27 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       onSelected: (v) {
         if (v == 'memory') _openMemory();
+        if (v == 'focus') _openFocus();
         if (v == 'music') _openMusic();
         if (v == 'sleep') _openSleep();
       },
       itemBuilder: (context) => [
         PopupMenuItem<String>(value: 'memory', height: 42, padding: const EdgeInsets.symmetric(horizontal: 14), child: row(Icons.favorite_border_rounded, '记忆库')),
+        PopupMenuItem<String>(value: 'focus', height: 42, padding: const EdgeInsets.symmetric(horizontal: 14), child: row(Icons.timer_outlined, '一起专注')),
         PopupMenuItem<String>(value: 'sleep', height: 42, padding: const EdgeInsets.symmetric(horizontal: 14), child: row(Icons.nightlight_round, '睡前模式')),
         PopupMenuItem<String>(value: 'music', height: 42, padding: const EdgeInsets.symmetric(horizontal: 14), child: row(Icons.music_note_rounded, '音乐')),
       ],
     );
+    if (theme.isWard) {
+      return Container(
+        width: 40,
+        height: 40,
+        margin: const EdgeInsets.symmetric(horizontal: 1),
+        decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0x88F4EEE6)),
+        child: btn,
+      );
+    }
+    return SizedBox(width: 40, height: 40, child: btn);
   }
   Widget _topAction(IconData icon, String tip, VoidCallback? onTap, AppTheme theme) {
     final btn = IconButton(

@@ -1,6 +1,8 @@
 package com.feather.notebook
 
+import android.content.Context
 import android.content.Intent
+import org.json.JSONObject
 import android.media.AudioManager
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
@@ -105,6 +107,17 @@ class MainActivity : FlutterActivity() {
                             val times = call.argument<List<String>>("times") ?: emptyList()
                             ProactiveScheduler.schedule(applicationContext, on, times)
                         } catch (e: Exception) {}
+                        result.success(true)
+                    }
+                    "scheduleFocus" -> {
+                        try {
+                            val at = (call.argument<Number>("at") ?: 0L).toLong()
+                            if (at > 0L) scheduleFocusAlarm(applicationContext, at)
+                        } catch (e: Exception) {}
+                        result.success(true)
+                    }
+                    "cancelFocus" -> {
+                        try { cancelFocusAlarm(applicationContext) } catch (e: Exception) {}
                         result.success(true)
                     }
                     "notify" -> {
@@ -390,6 +403,36 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun focusPending(action: String, req: Int): android.app.PendingIntent {
+        val i = Intent(this, FocusDoneReceiver::class.java).setAction(action)
+        val flags = if (android.os.Build.VERSION.SDK_INT >= 23)
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        else android.app.PendingIntent.FLAG_UPDATE_CURRENT
+        return android.app.PendingIntent.getBroadcast(this, req, i, flags)
+    }
+    private fun scheduleFocusAlarm(ctx: android.content.Context, at: Long) {
+        val am = ctx.getSystemService(ALARM_SERVICE) as? android.app.AlarmManager ?: return
+        val pi = android.app.PendingIntent.getBroadcast(ctx, 9901, Intent(ctx, FocusDoneReceiver::class.java).setAction("lunelay.focus.END"),
+            if (android.os.Build.VERSION.SDK_INT >= 23) android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE else android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+        val tick = android.app.PendingIntent.getBroadcast(ctx, 9902, Intent(ctx, FocusDoneReceiver::class.java).setAction("lunelay.focus.TICK"),
+            if (android.os.Build.VERSION.SDK_INT >= 23) android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE else android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+        val canExact = android.os.Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+        try {
+            if (canExact && android.os.Build.VERSION.SDK_INT >= 23) am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi)
+            else if (android.os.Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi)
+            else am.set(android.app.AlarmManager.RTC_WAKEUP, at, pi)
+            am.setInexactRepeating(android.app.AlarmManager.RTC, System.currentTimeMillis() + 30000L, 30000L, tick)
+        } catch (_: Exception) {}
+    }
+    private fun cancelFocusAlarm(ctx: android.content.Context) {
+        val am = ctx.getSystemService(ALARM_SERVICE) as? android.app.AlarmManager ?: return
+        try {
+            val flags = if (android.os.Build.VERSION.SDK_INT >= 23) android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE else android.app.PendingIntent.FLAG_UPDATE_CURRENT
+            val pi = android.app.PendingIntent.getBroadcast(ctx, 9901, Intent(ctx, FocusDoneReceiver::class.java).setAction("lunelay.focus.END"), flags)
+            val tick = android.app.PendingIntent.getBroadcast(ctx, 9902, Intent(ctx, FocusDoneReceiver::class.java).setAction("lunelay.focus.TICK"), flags)
+            am.cancel(pi); am.cancel(tick); pi.cancel(); tick.cancel()
+        } catch (_: Exception) {}
+    }
     private fun notifyMessage(id: Int, title: String, body: String, avatar: String) {
         try {
             ensureChannel()
@@ -1293,6 +1336,59 @@ class ProactiveService : android.app.Service() {
             notifyReply(s, content)
         } finally {
             try { conn.disconnect() } catch (_: Exception) {}
+        }
+    }
+}
+
+
+class FocusDoneReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action ?: ""
+        if (action == "lunelay.focus.TICK") {
+            try { LunelayWidgetProvider.refreshAll(context) } catch (_: Exception) {}
+            return
+        }
+        if (action == "lunelay.focus.END") {
+            try {
+                val am = context.getSystemService(Context.ALARM_SERVICE) as? android.app.AlarmManager
+                val flags = if (android.os.Build.VERSION.SDK_INT >= 23) android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE else android.app.PendingIntent.FLAG_UPDATE_CURRENT
+                val tick = android.app.PendingIntent.getBroadcast(context, 9902, Intent(context, FocusDoneReceiver::class.java).setAction("lunelay.focus.TICK"), flags)
+                am?.cancel(tick)
+            } catch (_: Exception) {}
+            try {
+                val f = File(context.filesDir, "chat/widget.json")
+                if (f.exists()) {
+                    val j = JSONObject(f.readText())
+                    j.put("focusEndAt", 0)
+                    j.put("focusPaused", 0)
+                    j.put("status", "在线")
+                    j.put("kind", "online")
+                    j.put("statusTime", System.currentTimeMillis())
+                    f.writeText(j.toString())
+                }
+            } catch (_: Exception) {}
+            try { LunelayWidgetProvider.refreshAll(context) } catch (_: Exception) {}
+            if (MainActivity.foreground) return
+            try {
+                val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager ?: return
+                if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    if (nm.getNotificationChannel("focus_done") == null) {
+                        val ch = android.app.NotificationChannel("focus_done", "专注提醒", android.app.NotificationManager.IMPORTANCE_HIGH)
+                        ch.enableVibration(true); ch.setShowBadge(true)
+                        nm.createNotificationChannel(ch)
+                    }
+                }
+                val open = context.packageManager.getLaunchIntentForPackage(context.packageName)
+                val pi = if (open != null) android.app.PendingIntent.getActivity(context, 9901, open, if (android.os.Build.VERSION.SDK_INT >= 23) android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE else android.app.PendingIntent.FLAG_UPDATE_CURRENT) else null
+                val b: android.app.Notification.Builder = if (android.os.Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(context, "focus_done") else android.app.Notification.Builder(context)
+                b.setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle("一起专注")
+                    .setContentText("专注时间到啦，辛苦了，回来歇一会儿吧。")
+                    .setAutoCancel(true)
+                    .setPriority(android.app.Notification.PRIORITY_HIGH)
+                if (pi != null) b.setContentIntent(pi)
+                nm.notify(9901, b.build())
+            } catch (_: Exception) {}
         }
     }
 }

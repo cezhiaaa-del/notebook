@@ -12,6 +12,8 @@ class WidgetCard {
   static String _status = '在线';
   static String _kind = 'online';
   static int _statusTime = DateTime.now().millisecondsSinceEpoch;
+  static int _focusEndAt = 0;
+  static int _focusPaused = 0;
 
   static Future<void> attach(String chatDir) async {
     _dir = chatDir;
@@ -26,6 +28,8 @@ class WidgetCard {
           _status = (v['status'] ?? _status).toString();
           _kind = (v['kind'] ?? _kind).toString();
           if (v['statusTime'] is num) _statusTime = (v['statusTime'] as num).toInt();
+          if (v['focusEndAt'] is num) _focusEndAt = (v['focusEndAt'] as num).toInt();
+          if (v['focusPaused'] is num) _focusPaused = (v['focusPaused'] as num).toInt();
         }
       }
     } catch (_) {}
@@ -43,6 +47,8 @@ class WidgetCard {
           'status': _status,
           'kind': _kind,
           'statusTime': _statusTime,
+          'focusEndAt': _focusEndAt,
+          'focusPaused': _focusPaused,
         }),
         flush: true,
       );
@@ -82,5 +88,37 @@ class WidgetCard {
   static Future<void> goIdle() async {
     if (_kind != 'online' || _status != '在线') return;
     await setStatus('发呆中', 'online');
+  }
+
+  static String _fmtLeft(int ms) {
+    final total = (ms / 1000).ceil();
+    final m = total ~/ 60;
+    final s2 = total % 60;
+    return '${m.toString().padLeft(2, '0')}:${s2.toString().padLeft(2, '0')}';
+  }
+  static Future<void> setFocus(int endAt) async {
+    _focusEndAt = endAt;
+    _focusPaused = 0;
+    final left = endAt - DateTime.now().millisecondsSinceEpoch;
+    _status = '一起专注中 · ${_fmtLeft(left < 0 ? 0 : left)}';
+    _kind = 'busy';
+    _statusTime = DateTime.now().millisecondsSinceEpoch;
+    await _write();
+  }
+  static Future<void> setFocusPaused() async {
+    _focusEndAt = 0;
+    _focusPaused = 1;
+    _status = '一起专注已暂停';
+    _kind = 'busy';
+    _statusTime = DateTime.now().millisecondsSinceEpoch;
+    await _write();
+  }
+  static Future<void> clearFocus() async {
+    _focusEndAt = 0;
+    _focusPaused = 0;
+    _status = '在线';
+    _kind = 'online';
+    _statusTime = DateTime.now().millisecondsSinceEpoch;
+    await _write();
   }
 }
