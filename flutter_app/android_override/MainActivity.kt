@@ -1700,9 +1700,9 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
         val now = System.currentTimeMillis().toFloat()
         for (i in 0 until n) {
             bubbles.add(floatArrayOf(
-                dp(8f + (Math.random() * 20f)),
-                dp(10f + Math.random() * 6f),
-                dp(1.8f + Math.random() * 2.8f),
+                dp((8f + Math.random() * 20.0).toFloat()),
+                dp((10f + Math.random() * 6.0).toFloat()),
+                dp((1.8f + Math.random() * 2.8).toFloat()),
                 now - i * 80f
             ))
         }
@@ -1772,7 +1772,7 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
             paint.style = android.graphics.Paint.Style.STROKE
             paint.strokeWidth = dp(1.2f)
             paint.color = android.graphics.Color.argb(alpha, 140, 190, 230)
-            canvas.drawCircle(b[0] + Math.sin((age * 6f + b[1])).toFloat() * dp(2f), b[1] - age * dp(16f), b[2], paint)
+            canvas.drawCircle(b[0] + Math.sin((age * 6f + b[1]).toDouble()).toFloat() * dp(2f), b[1] - age * dp(16f), b[2], paint)
             paint.style = android.graphics.Paint.Style.FILL
         }
         // 新消息小点
