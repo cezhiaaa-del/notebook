@@ -57,7 +57,7 @@ class ChatApi {
       out.add(_historyHitsBlock(historyHits, me: me, he: he));
     }
     if (!callMode) {
-      out.add('【回忆硬规则】涉及“以前聊过的事 / 你以前说过 / 记不记得 / 考过你什么”等内容时，只能依据上面提供的【记忆】和【聊天原文召回】作答。召回里没有的就直接说不记得、记不清，严禁编造细节、严禁把猜测或推断说成事实，也不要把你以前猜过的答案当成真实回忆。');
+      out.add('【回忆硬规则】涉及“以前聊过的事 / 你以前说过 / 记不记得 / 考过你什么”等内容时，只能依据上面提供的【记忆】和【聊天原文召回】作答。用户的提问（比如“还记得吗”“我们去过吗”）只是提问，不是事情发生过的证据，不能据此当成事实。召回和记忆里没有相关记录的，必须直接说“我没有这件事的记录”，不许说“有点印象”“可能记岔了”“好像有”“大概”这类含糊话，严禁编造细节、严禁把猜测或推断说成事实，也不要把你以前猜过的答案当成真实回忆。');
     }
     final stk = callMode ? '' : ChatStore.stickerListText(ChatStore.lastStickers);
     if (stk.isNotEmpty) {
@@ -82,9 +82,11 @@ class ChatApi {
   static List<Map<String, dynamic>> buildMessages(Map<String, dynamic> settings, List<Map<String, dynamic>> history, {List<Map<String, dynamic>> memories = const [], bool callMode = false, Map<String, dynamic>? debugOut, String envInfo = ''}) {
     final msgs = <Map<String, dynamic>>[];
     String lastUser = '';
+    var currentIdx = -1;
     for (var i = history.length - 1; i >= 0; i--) {
       if (history[i]['role'] == 'user') {
         lastUser = ChatStore.plainContent(history[i]['content']);
+        currentIdx = i;
         break;
       }
     }
@@ -100,7 +102,7 @@ class ChatApi {
         break;
       }
     }
-    final historyHits = callMode ? <Map<String, dynamic>>[] : searchHistory(history, lastUser);
+    final historyHits = callMode ? <Map<String, dynamic>>[] : searchHistory(history, lastUser, currentIndex: currentIdx);
     final pickedMemories = <Map<String, dynamic>>[];
     final sys = buildSystem(
       settings,
@@ -193,7 +195,7 @@ class ChatApi {
     return msgs;
   }
 
-  static List<Map<String, dynamic>> searchHistory(List<Map<String, dynamic>> history, String queryRaw, {int limit = 6}) {
+  static List<Map<String, dynamic>> searchHistory(List<Map<String, dynamic>> history, String queryRaw, {int limit = 6, int currentIndex = -1}) {
     final q = queryRaw.replaceAll(RegExp(r'[\s\p{P}]', unicode: true), '');
     if (q.isEmpty || history.isEmpty) return <Map<String, dynamic>>[];
     final qg = _memGrams(q);
@@ -207,7 +209,7 @@ class ChatApi {
     }
     final scored = <Map<String, dynamic>>[];
     for (var i = 0; i < history.length; i++) {
-      if (i == skip) continue;
+      if (i == skip || i == currentIndex) continue;
       final m = history[i];
       if (m['note'] == true || m['_live'] == true) continue;
       final role = (m['role'] ?? '').toString();
@@ -737,6 +739,8 @@ class ChatApi {
       '',
       '硬规则：$he 自己的猜测、推断、不确定的回答（例如“可能是…”“我猜…”“估计…”“好像…”）绝对不能当成事实写进记忆；除非 $me 后来明确确认过，否则不要提取。不要把“猜对/猜错”的内容写成真实事实，也不要把 助手 瞎编的答案存成 episode 或 fact。',
       '',
+      '绝对禁止把$me的提问、反问、假设、考试当成事实：比如“还记得看海吗”“我们去过海边吗”“你知道我生日吗”只是问题，不是事情发生过的证据，不要因此提取“看海/去过海边”等 event/episode，也不要存成 fact。只有当聊天里有人明确陈述“发生过/做过/去过”才算事实；拿不准就不提取。',
+      '',
       '禁止使用「她」「他」「对方」这类旁观者称呼，也不要用「$he」称呼$he自己。需要指代时直接写「你」。',
       '',
       '每一条都必须带 quote（原话）和 quote_id（原话所在行的编号，如 M12）。quote 必须逐字复制输入行里的原文片段，不能改写、不能概括；程序会逐字校验，找不到原文的条目会被直接丢弃。',
@@ -807,6 +811,21 @@ class ChatApi {
         final quote = (it['quote'] ?? it['evidence'] ?? '').toString().replaceAll('\n', ' ').trim();
         // 原话校验：quote 必须能在输入行里逐字找到（忽略空白和标点），找不到就丢弃
         if (quote.isEmpty || !quoteFound(quote, lines)) continue;
+        // 提问不能当证据：原话只出现在问句里的条目直接丢弃
+        String normStr2(String x) => x.replaceAll(RegExp(r'[\s\p{P}]', unicode: true), '');
+        final qn = normStr2(quote);
+        var qHit = false;
+        var nonQHit = false;
+        for (final ln in lines) {
+          final ci = ln.indexOf('：');
+          if (ci < 0) continue;
+          final bodyLn = ln.substring(ci + 1);
+          if (!normStr2(bodyLn).contains(qn)) continue;
+          qHit = true;
+          final isQuestion = bodyLn.contains('?') || bodyLn.contains('？') || RegExp(r'(吗|呢|吧)[\s\p{P}]*$|还记得|记不记得|有没有|是不是|知不知道|猜一猜|猜到').hasMatch(bodyLn);
+          if (!isQuestion) nonQHit = true;
+        }
+        if (qHit && !nonQHit) continue;
         final guessRe = RegExp(r'猜|可能|也许|大概|估计|好像|说不定|瞎蒙|蒙的|不确定|应该吧|八成');
         if (owner != 'user' && guessRe.hasMatch('$title$bodyText$quote')) continue;
         final tagList = <String>[];
