@@ -1445,7 +1445,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       prevDay = day;
       final isUser = m['role'] == 'user';
       final roleKind = isUser ? 'user' : 'assistant';
-      final showHeader = prevMsgRole != roleKind;
+      final showHeader = true; // 每条消息开头都显示头像；同一条消息拆出的后续气泡不重复显示
       prevMsgRole = roleKind;
       final images = ChatStore.imagesOf(m['content']);
       final rawText = ChatStore.plainContent(m['content']);
