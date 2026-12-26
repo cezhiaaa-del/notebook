@@ -5,13 +5,22 @@ class DesktopPet {
   static const MethodChannel _ch = MethodChannel('lunelay/native');
 
   static Map<String, dynamic> cfgOf(Map<String, dynamic> settings) {
-    final base = <String, dynamic>{'on': false, 'size': 48};
+    final base = <String, dynamic>{'on': false, 'size': 72, 'v': 2};
     final v = settings['desktopPet'];
     if (v is Map) {
       for (final e in v.entries) base[e.key.toString()] = e.value;
     }
-    final s = int.tryParse((base['size'] ?? 48).toString()) ?? 48;
-    base['size'] = s.clamp(28, 80);
+    final s = int.tryParse((base['size'] ?? 72).toString()) ?? 72;
+    // 旧默认 48dp 太小，首次迁移到 72dp；之后用户自己调小不再改
+    if ((base['v'] as num?)?.toInt() != 2) {
+      if (s <= 48) base['size'] = 72;
+      base['v'] = 2;
+    } else {
+      base['size'] = s.clamp(40, 120);
+    }
+    base['size'] = (base['size'] as num).toInt().clamp(40, 120);
+    base['on'] = base['on'] == true;
+    return base;
     base['on'] = base['on'] == true;
     return base;
   }

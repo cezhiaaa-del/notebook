@@ -2831,7 +2831,7 @@ class _DesktopPetSettingsPageState extends State<DesktopPetSettingsPage> with Wi
   @override
   Widget build(BuildContext context) {
     final on = _cfg['on'] == true;
-    final size = int.tryParse((_cfg['size'] ?? 48).toString()) ?? 48;
+    final size = int.tryParse((_cfg['size'] ?? 72).toString()) ?? 72;
     return Scaffold(
       appBar: AppBar(title: const Text('桌面小宠物')),
       body: ListView(
@@ -2849,10 +2849,10 @@ class _DesktopPetSettingsPageState extends State<DesktopPetSettingsPage> with Wi
             contentPadding: EdgeInsets.zero,
             title: const Text('大小'),
             subtitle: Slider(
-              min: 28,
-              max: 80,
-              divisions: 52,
-              value: size.toDouble().clamp(28, 80),
+              min: 40,
+              max: 120,
+              divisions: 80,
+              value: size.toDouble().clamp(40, 120),
               label: '${size}dp',
               onChanged: (v) async {
                 setState(() => _cfg['size'] = v.round());
@@ -2863,7 +2863,7 @@ class _DesktopPetSettingsPageState extends State<DesktopPetSettingsPage> with Wi
           ),
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 4),
-            child: Text('默认 48dp，比较小不挡图标；动画做过省电处理，锁屏会停掉，不会调用模型。\n专注时安静陪着，睡前模式时睡觉，有新消息时头顶会冒红点。', style: TextStyle(fontSize: 12.5, color: Colors.grey, height: 1.6)),
+            child: Text('默认 72dp，比之前大一圈但不挡图标；动画做过省电处理，锁屏会停掉，不会调用模型。\n专注时安静陪着，睡前模式时睡觉，有新消息时头顶会冒红点。', style: TextStyle(fontSize: 12.5, color: Colors.grey, height: 1.6)),
           ),
         ],
       ),
