@@ -285,6 +285,32 @@ class _FocusModePageState extends State<FocusModePage> {
     }
   }
 
+  Future<void> _pauseNow() async {
+    await FocusMode.pause(widget.store);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _resumeNow() async {
+    await FocusMode.resume(widget.store);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _onEndPressed() async {
+    if (_finishing) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('结束专注'),
+        content: const Text('确定要结束这次一起专注吗？'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('确认结束')),
+        ],
+      ),
+    );
+    if (ok == true) await _finish(completed: false);
+  }
+
   Future<void> _start(int minutes) async {
     if (minutes <= 0) return;
     await FocusMode.start(widget.store, minutes);
@@ -433,18 +459,12 @@ class _FocusModePageState extends State<FocusModePage> {
                     height: 54,
                     child: st == 'running'
                         ? OutlinedButton.icon(
-                            onPressed: () async {
-                              await FocusMode.pause(widget.store);
-                              if (mounted) setState(() {});
-                            },
+                            onPressed: _pauseNow,
                             icon: const Icon(Icons.pause_rounded, size: 22),
                             label: const Text('暂停', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
                           )
                         : FilledButton.icon(
-                            onPressed: () async {
-                              await FocusMode.resume(widget.store);
-                              if (mounted) setState(() {});
-                            },
+                            onPressed: _resumeNow,
                             icon: const Icon(Icons.play_arrow_rounded, size: 22),
                             label: const Text('继续', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
                           ),
@@ -454,7 +474,7 @@ class _FocusModePageState extends State<FocusModePage> {
                     width: (screenW - 36 - 14) / 2,
                     height: 54,
                     child: OutlinedButton.icon(
-                      onPressed: _finishing ? null : () => _finish(completed: false),
+                      onPressed: _finishing ? null : _onEndPressed,
                       icon: const Icon(Icons.stop_circle_outlined, size: 22),
                       label: const Text('结束', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
                     ),
