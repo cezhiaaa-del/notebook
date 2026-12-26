@@ -1829,6 +1829,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                             isDense: true,
                             filled: false,
                             contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+                            suffixIcon: _expandInputButton(theme),
+                            suffixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: 34),
                           ),
                         ),
                       ),
@@ -2044,6 +2046,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                           isDense: true,
                           filled: false,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                          suffixIcon: _expandInputButton(theme),
+                          suffixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: 34),
                         ),
                       ),
                     ),
@@ -2209,10 +2213,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
-                            isDense: true,
-                            filled: false,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-                          ),
+                          isDense: true,
+                          filled: false,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                          suffixIcon: _expandInputButton(theme),
+                          suffixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                        ),
                         ),
                       ),
                       _pearlIcon(Icon(Icons.emoji_emotions_outlined, size: 22, color: theme.accent), onTap: _busy ? null : _openStickers),
@@ -2353,6 +2359,33 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     return theme.isPearl ? PearlGlass(theme: theme, child: body) : body;
   }
 
+  Widget _expandInputButton(AppTheme theme) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _openFullscreenInput(theme),
+      child: SizedBox(
+        width: 34,
+        height: 34,
+        child: Center(child: Icon(Icons.open_in_full, size: 17, color: theme.accent.withValues(alpha: 0.85))),
+      ),
+    );
+  }
+
+  Future<void> _openFullscreenInput(AppTheme theme) async {
+    _focus.unfocus();
+    await Navigator.of(context).push(PageRouteBuilder<void>(
+      opaque: true,
+      pageBuilder: (_, __, ___) => _FullscreenInputPage(
+        controller: _input,
+        theme: theme,
+        hintText: '说点什么…',
+        onSend: _send,
+      ),
+      transitionsBuilder: (_, anim, __, child) => FadeTransition(opacity: anim, child: child),
+      transitionDuration: const Duration(milliseconds: 160),
+    ));
+  }
+
   Widget _buildInputField(AppTheme theme, bool isDay, bool isPink, bool isWard) {
     final noBorder = isDay || isPink || isWard || theme.isPearl;
     return TextField(
@@ -2384,6 +2417,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             : noBorder
             ? OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none)
             : OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: theme.accent)),
+        suffixIcon: _expandInputButton(theme),
+        suffixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: 34),
       ),
     );
   }
@@ -3224,6 +3259,123 @@ class _ImageViewerPageState extends State<_ImageViewerPage> {
   }
 }
 
+
+class _FullscreenInputPage extends StatefulWidget {
+  final TextEditingController controller;
+  final AppTheme theme;
+  final String hintText;
+  final VoidCallback onSend;
+  const _FullscreenInputPage({required this.controller, required this.theme, required this.hintText, required this.onSend});
+  @override
+  State<_FullscreenInputPage> createState() => _FullscreenInputPageState();
+}
+
+class _FullscreenInputPageState extends State<_FullscreenInputPage> {
+  late final FocusNode _node;
+  @override
+  void initState() {
+    super.initState();
+    _node = FocusNode();
+  }
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+  @override
+  Widget build(BuildContext context) {
+    final theme = widget.theme;
+    return Scaffold(
+      backgroundColor: theme.paper,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Container(
+              height: 54,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              decoration: BoxDecoration(
+                color: theme.paper,
+                border: Border(bottom: BorderSide(color: theme.line.withValues(alpha: 0.7))),
+              ),
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: Icon(Icons.keyboard_arrow_down_rounded, color: theme.ink, size: 26),
+                    tooltip: '收起（保留文字）',
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                  Expanded(
+                    child: Text('全屏输入', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: theme.ink)),
+                  ),
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: widget.controller,
+                    builder: (_, value, __) {
+                      final canSend = value.text.trim().isNotEmpty;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: GestureDetector(
+                          onTap: canSend
+                              ? () {
+                                  Navigator.of(context).maybePop();
+                                  widget.onSend();
+                                }
+                              : null,
+                          child: Container(
+                            height: 36,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: canSend ? theme.accent : theme.soft.withValues(alpha: 0.3),
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                            child: Text('发送', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: theme.isTicket ? theme.userTextColor : Colors.white)),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+                child: TextField(
+                  controller: widget.controller,
+                  focusNode: _node,
+                  autofocus: true,
+                  expands: true,
+                  maxLines: null,
+                  minLines: null,
+                  keyboardType: TextInputType.multiline,
+                  textInputAction: TextInputAction.newline,
+                  cursorColor: theme.accent,
+                  style: TextStyle(fontSize: 17, height: 1.65, color: theme.ink),
+                  decoration: InputDecoration(
+                    hintText: widget.hintText,
+                    hintStyle: TextStyle(color: theme.soft.withValues(alpha: 0.55), fontSize: 16),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+              child: Row(
+                children: [
+                  Text('左上角收起会保留已输入内容', style: TextStyle(fontSize: 11.5, color: theme.soft.withValues(alpha: 0.75))),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class _StickerPreview extends StatelessWidget {
   final String data;
