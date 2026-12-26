@@ -1434,6 +1434,8 @@ object PetOverlay {
     private var bubbleLp: android.view.WindowManager.LayoutParams? = null
     private var bubbleHide: Runnable? = null
     private var snackPopup: PopupWindow? = null
+    private var snackView: View? = null
+    private var snackLp: android.view.WindowManager.LayoutParams? = null
     private var snackHide: Runnable? = null
     private var lastInteract = System.currentTimeMillis()
     private var lastPeekAt = 0L
@@ -1726,6 +1728,12 @@ object PetOverlay {
         snackHide = null
         try { snackPopup?.dismiss() } catch (_: Exception) {}
         snackPopup = null
+        val v = snackView
+        if (v != null) {
+            try { wm?.removeView(v) } catch (_: Exception) {}
+        }
+        snackView = null
+        snackLp = null
     }
 
     private fun openChat() {
@@ -1761,29 +1769,40 @@ object PetOverlay {
 
     private fun showSnackPopup() {
         val a = app ?: return
-        val v = view ?: return
         val p = lp ?: return
+        val wmm = wm ?: return
         dismissSnack()
         try {
             val row = android.widget.LinearLayout(a)
             row.orientation = android.widget.LinearLayout.HORIZONTAL
             row.gravity = android.view.Gravity.CENTER_VERTICAL
             row.setPadding(dp(5), dp(5), dp(5), dp(5))
+            val bg = android.graphics.drawable.GradientDrawable()
+            bg.setColor(0xE6FFFDF8.toInt())
+            bg.cornerRadius = dp(26).toFloat()
+            row.background = bg
+            row.elevation = dp(6).toFloat()
             row.addView(roundIcon(a, "🐟", 0xFFFFE7C2.toInt()) { dismissSnack(); onFeed("小鱼干") })
             row.addView(roundIcon(a, "🍓", 0xFFFFD6DE.toInt()) { dismissSnack(); onFeed("草莓") })
             row.addView(roundIcon(a, "☕", 0xFFE9DCCF.toInt()) { dismissSnack(); onFeed("热可可") })
-            val pop = PopupWindow(row, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, true)
-            pop.isOutsideTouchable = true
-            pop.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
-            pop.elevation = dp(8).toFloat()
             val (sw, sh) = screenSize()
-            val popW = dp(146)
-            val popH = dp(56)
+            val popW = dp(154)
+            val popH = dp(50)
+            val params = android.view.WindowManager.LayoutParams(
+                android.view.WindowManager.LayoutParams.WRAP_CONTENT,
+                android.view.WindowManager.LayoutParams.WRAP_CONTENT,
+                if (android.os.Build.VERSION.SDK_INT >= 26) android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else android.view.WindowManager.LayoutParams.TYPE_PHONE,
+                android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                android.graphics.PixelFormat.TRANSLUCENT
+            )
+            params.gravity = android.view.Gravity.TOP or android.view.Gravity.START
             val cxPet = p.x + p.width / 2
-            val px = (cxPet - popW / 2).coerceIn(dp(4), (sw - popW - dp(4)).coerceAtLeast(dp(4)))
-            val py = (if (p.y > dp(80)) (p.y - popH + dp(6)) else (p.y + p.height - dp(6))).coerceIn(dp(28), (sh - popH - dp(24)).coerceAtLeast(dp(28)))
-            pop.showAtLocation(v, android.view.Gravity.TOP or android.view.Gravity.START, px, py)
-            snackPopup = pop
+            params.x = (cxPet - popW / 2).coerceIn(dp(4), (sw - popW - dp(4)).coerceAtLeast(dp(4)))
+            val above = p.y - popH + dp(8)
+            params.y = (if (above >= dp(28)) above else p.y + p.height - dp(8)).coerceIn(dp(28), (sh - popH - dp(24)).coerceAtLeast(dp(28)))
+            wmm.addView(row, params)
+            snackView = row
+            snackLp = params
             val r = Runnable { dismissSnack() }
             snackHide = r
             h.postDelayed(r, 3000L)
@@ -1858,7 +1877,7 @@ object PetOverlay {
         val v = view ?: return
         val p = lp ?: return
         val now = System.currentTimeMillis()
-        if (v.focus || v.sleep || peekBusy || snackPopup != null) return
+        if (v.focus || v.sleep || peekBusy || snackView != null) return
         if (!afterDrag && now - lastPeekAt < 45000L) return
         if (!afterDrag && now - lastInteract < 12000L) return
         val (sw, _) = screenSize()
@@ -1902,7 +1921,7 @@ object PetOverlay {
 
     private fun clingy() {
         val v = view ?: return
-        if (v.focus || v.sleep || snackPopup != null || peekBusy) return
+        if (v.focus || v.sleep || snackView != null || peekBusy) return
         lastInteract = System.currentTimeMillis()
         bump("miss")
         v.react("clingy", 1300L)
@@ -1912,7 +1931,7 @@ object PetOverlay {
 
     fun onTick() {
         val v = view ?: return
-        if (focus || sleep || !screenOn || snackPopup != null) return
+        if (focus || sleep || !screenOn || snackView != null) return
         val now = System.currentTimeMillis()
         if (!peekBusy && now - lastInteract > 35000L) {
             lastInteract = now
