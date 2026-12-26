@@ -1675,7 +1675,7 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
         } catch (_: Exception) {}
         paint.isFilterBitmap = true
         paint.isAntiAlias = true
-        paint.dither = true
+        paint.isDither = true
         try {
             val am = ctx.assets
             for (i in 1..5) {
