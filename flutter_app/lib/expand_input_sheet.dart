@@ -146,7 +146,7 @@ class _ExpandInputSheetState extends State<ExpandInputSheet> {
                           ),
                         Column(
                           children: [
-                            SizedBox(height: ward ? 58 : 44, child: _topBar(theme, ward, chars)),
+                            SizedBox(height: ward ? 64 : 44, child: _topBar(theme, ward, chars)),
                             Expanded(child: _writingArea(theme, ward)),
                             SizedBox(height: 56, child: _bottomBar(theme, ward, canSend)),
                           ],
@@ -203,7 +203,7 @@ class _ExpandInputSheetState extends State<ExpandInputSheet> {
 
   Widget _topBar(AppTheme theme, bool ward, int chars) {
     return Padding(
-      padding: EdgeInsets.only(left: 16, right: 4, top: ward ? 24 : 0),
+      padding: EdgeInsets.only(left: 16, right: 4, top: ward ? 30 : 0),
       child: Row(
         children: [
           Expanded(
@@ -336,7 +336,7 @@ class _WardPaperPainter extends CustomPainter {
     final linePaint = Paint()
       ..color = const Color(0xFFA9B8AE).withValues(alpha: 0.35)
       ..strokeWidth = 1;
-    for (double y = 58 + lineH; y < size.height; y += lineH) {
+    for (double y = 64 + lineH; y < size.height; y += lineH) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), linePaint);
     }
     // 液面：暗红 18%，上沿波浪，位于文字最底层
