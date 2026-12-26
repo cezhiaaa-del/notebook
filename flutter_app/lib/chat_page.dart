@@ -103,6 +103,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       unawaited(_syncProactive());
       if (!FocusMode.isActive(_store.settings)) unawaited(WidgetCard.goOnline());
       unawaited(_checkFocus());
+      unawaited(_syncPet());
       _resetIdle();
     } else if (st == AppLifecycleState.paused) {
       _idleTimer?.cancel();
@@ -157,6 +158,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     final root = _store.root;
     if (root != null) unawaited(ReminderStore.rescheduleAll(root));
     unawaited(_scheduleProactiveNative());
+    unawaited(_syncPet());
     unawaited(_checkProactive());
     unawaited(_checkDaily());
   }
@@ -946,6 +948,40 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     } finally {
       _sleepOpen = false;
     }
+  }
+  Future<void> _syncPet() async {
+    try {
+      await DesktopPet.sync(_store.settings, focus: FocusMode.isActive(_store.settings), sleep: SleepMode.active);
+    } catch (_) {}
+  }
+
+  Future<void> _toggleDesktopPet() async {
+    final c = DesktopPet.cfgOf(_store.settings);
+    if (c['on'] != true) {
+      final has = await DesktopPet.hasPermission();
+      if (!mounted) return;
+      if (!has) {
+        final go = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('需要悬浮窗权限'),
+            content: const Text('桌面小宠物要显示在其他应用上方，所以需要「显示在其他应用上层 / 悬浮窗」权限。\n\n不会读取屏幕内容，只显示一只小鲸鱼。点“去授权”后，请在系统设置里打开 Lunelay 的开关，然后回来再点一次开启。'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('先不用')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('去授权')),
+            ],
+          ),
+        );
+        if (go == true) await DesktopPet.requestPermission();
+        return;
+      }
+      c['on'] = true;
+    } else {
+      c['on'] = false;
+    }
+    _store.settings['desktopPet'] = c;
+    await _store.saveSettings();
+    await _syncPet();
   }
   Future<void> _openFocus() async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
