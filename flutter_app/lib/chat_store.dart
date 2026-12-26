@@ -159,6 +159,11 @@ class ChatStore {
     final tail = clean.length > 30 ? clean.sublist(clean.length - 30) : clean;
     await File('$chatDir/recent.json').writeAsString(jsonEncode(tail), flush: true);
     await _saveWidget(clean);
+    try {
+      if (clean.isNotEmpty && clean.last['role'] == 'assistant' && clean.last['focusDone'] != true) {
+        await _channel.invokeMethod('petNewMessage');
+      }
+    } catch (_) {}
   }
 
   Future<void> _saveWidget(List<Map<String, dynamic>> clean) async {

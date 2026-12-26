@@ -32,6 +32,7 @@ import 'old_pages_page.dart';
 import 'music_page.dart';
 import 'sleep_mode.dart';
 import 'focus_mode.dart';
+import 'pet.dart';
 import 'vision.dart';
 import 'asr.dart';
 import 'settings_page.dart';
@@ -1057,12 +1058,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       onSelected: (v) {
         if (v == 'memory') _openMemory();
         if (v == 'focus') _openFocus();
+        if (v == 'pet') _toggleDesktopPet();
         if (v == 'music') _openMusic();
         if (v == 'sleep') _openSleep();
       },
       itemBuilder: (context) => [
         PopupMenuItem<String>(value: 'memory', height: 42, padding: const EdgeInsets.symmetric(horizontal: 14), child: row(Icons.favorite_border_rounded, '记忆库')),
         PopupMenuItem<String>(value: 'focus', height: 42, padding: const EdgeInsets.symmetric(horizontal: 14), child: row(Icons.timer_outlined, '一起专注')),
+        PopupMenuItem<String>(value: 'pet', height: 42, padding: const EdgeInsets.symmetric(horizontal: 14), child: row(Icons.pets_outlined, DesktopPet.enabled(_store.settings) ? '桌面小宠物：开' : '桌面小宠物：关')),
         PopupMenuItem<String>(value: 'sleep', height: 42, padding: const EdgeInsets.symmetric(horizontal: 14), child: row(Icons.nightlight_round, '睡前模式')),
         PopupMenuItem<String>(value: 'music', height: 42, padding: const EdgeInsets.symmetric(horizontal: 14), child: row(Icons.music_note_rounded, '音乐')),
       ],

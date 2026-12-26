@@ -18,6 +18,8 @@ import 'asr.dart';
 import 'memory3d_page.dart';
 import 'reminders.dart';
 import 'proactive_page.dart';
+import 'pet.dart';
+import 'focus_mode.dart';
 import 'sleep_mode.dart';
 import 'env_page.dart';
 import 'package:record/record.dart';
@@ -74,6 +76,9 @@ class SettingsPage extends StatelessWidget {
       }),
       _CatItem('主动消息', '到点让角色自己来找你', Icons.waving_hand_outlined, () {
         _open(context, ProactivePage(store: store));
+      }),
+      _CatItem('桌面小宠物', '小鲸鱼悬浮窗、大小、开关', Icons.pets_outlined, () {
+        _open(context, DesktopPetSettingsPage(store: store));
       }),
       _CatItem('睡前模式', '到点调暗、白噪音/睡眠歌单、晚安', Icons.nightlight_round, () {
         _open(context, SleepSettingsPage(store: store));
@@ -2735,6 +2740,133 @@ class _ToneSettingsState extends State<_ToneSettings> {
             child: Text('正在读配置…', style: TextStyle(fontSize: 12, color: th.soft)),
           ),
       ],
+    );
+  }
+}
+
+
+class DesktopPetSettingsPage extends StatefulWidget {
+  final ChatStore store;
+  const DesktopPetSettingsPage({super.key, required this.store});
+  @override
+  State<DesktopPetSettingsPage> createState() => _DesktopPetSettingsPageState();
+}
+
+class _DesktopPetSettingsPageState extends State<DesktopPetSettingsPage> with WidgetsBindingObserver {
+  late Map<String, dynamic> _cfg;
+  bool _pendingPerm = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _cfg = DesktopPet.cfgOf(widget.store.settings);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState st) {
+    if (st == AppLifecycleState.resumed && _pendingPerm) {
+      _pendingPerm = false;
+      unawaited(_finishEnableAfterPermission());
+    }
+  }
+
+  Future<void> _finishEnableAfterPermission() async {
+    final ok = await DesktopPet.hasPermission();
+    if (!mounted) return;
+    if (ok) {
+      setState(() => _cfg['on'] = true);
+      await _save();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('悬浮窗权限已开启，小鲸鱼出来啦')));
+      }
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('还没给悬浮窗权限，小鲸鱼暂时不能显示')));
+    }
+  }
+
+  Future<void> _save() async {
+    widget.store.settings['desktopPet'] = _cfg;
+    await widget.store.saveSettings();
+    await DesktopPet.sync(widget.store.settings,
+        focus: FocusMode.isActive(widget.store.settings), sleep: SleepMode.active);
+  }
+
+  Future<void> _toggle(bool v) async {
+    if (!v) {
+      setState(() => _cfg['on'] = false);
+      await _save();
+      return;
+    }
+    final has = await DesktopPet.hasPermission();
+    if (!mounted) return;
+    if (!has) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('需要悬浮窗权限'),
+          content: const Text('桌面小宠物要显示在其他应用上方，所以需要「显示在其他应用上层 / 悬浮窗」权限。\n\n不会读取屏幕内容，只显示一只小鲸鱼。点“去授权”后，请在系统设置里打开 Lunelay 的开关。'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('先不用')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('去授权')),
+          ],
+        ),
+      );
+      if (go == true) {
+        _pendingPerm = true;
+        await DesktopPet.requestPermission();
+      }
+      return;
+    }
+    setState(() => _cfg['on'] = true);
+    await _save();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = _cfg['on'] == true;
+    final size = int.tryParse((_cfg['size'] ?? 48).toString()) ?? 48;
+    return Scaffold(
+      appBar: AppBar(title: const Text('桌面小宠物')),
+      body: ListView(
+        padding: const EdgeInsets.all(14),
+        children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('显示桌面小宠物'),
+            subtitle: const Text('小鲸鱼悬浮在其他应用上，可拖动、点一下冒泡泡、长按回到聊天'),
+            value: on,
+            onChanged: _toggle,
+          ),
+          const Divider(),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('大小'),
+            subtitle: Slider(
+              min: 28,
+              max: 80,
+              divisions: 52,
+              value: size.toDouble().clamp(28, 80),
+              label: '${size}dp',
+              onChanged: (v) async {
+                setState(() => _cfg['size'] = v.round());
+                await _save();
+              },
+            ),
+            trailing: Text('${size}dp'),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 4),
+            child: Text('默认 48dp，比较小不挡图标；动画做过省电处理，锁屏会停掉，不会调用模型。\n专注时安静陪着，睡前模式时睡觉，有新消息时头顶会冒红点。', style: TextStyle(fontSize: 12.5, color: Colors.grey, height: 1.6)),
+          ),
+        ],
+      ),
     );
   }
 }

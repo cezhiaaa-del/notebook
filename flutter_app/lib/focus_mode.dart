@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'chat_store.dart';
 import 'widget_state.dart';
+import 'pet.dart';
 
 class FocusMode {
   static const MethodChannel _ch = MethodChannel('lunelay/native');
@@ -54,6 +55,7 @@ class FocusMode {
     await WidgetCard.setFocus(c['endAt'] as int);
     unawaited(scheduleNativeAlarm(c['endAt'] as int));
     unawaited(stopNativeProactive());
+    unawaited(DesktopPet.setFocus(true));
   }
 
   static Future<void> pause(ChatStore store) async {
@@ -101,6 +103,7 @@ class FocusMode {
       await cancelNativeAlarm();
       await WidgetCard.clearFocus();
       unawaited(restoreNativeProactive(store));
+      unawaited(DesktopPet.setFocus(false));
       return {'elapsed': elapsedMin, 'planned': planned, 'completed': completed};
     } finally {
       _stopping = false;

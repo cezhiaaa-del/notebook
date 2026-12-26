@@ -1,6 +1,10 @@
 package com.feather.notebook
 
 import android.content.Context
+import android.graphics.Canvas
+import android.view.View
+import android.content.IntentFilter
+import android.content.BroadcastReceiver
 import android.content.Intent
 import org.json.JSONObject
 import android.media.AudioManager
@@ -120,6 +124,22 @@ class MainActivity : FlutterActivity() {
                         try { cancelFocusAlarm(applicationContext) } catch (e: Exception) {}
                         result.success(true)
                     }
+                    "petSync" -> {
+                        try {
+                            val on = call.argument<Boolean>("on") ?: false
+                            val size = call.argument<Int>("size") ?: 48
+                            val focus = call.argument<Boolean>("focus") ?: false
+                            val sleep = call.argument<Boolean>("sleep") ?: false
+                            PetOverlay.sync(applicationContext, on, size, focus, sleep)
+                        } catch (_: Exception) {}
+                        result.success(true)
+                    }
+                    "petHasPermission" -> result.success(PetOverlay.hasPermission(this))
+                    "petRequestPermission" -> { try { PetOverlay.requestPermission(this) } catch (_: Exception) {}; result.success(true) }
+                    "petFocus" -> { try { PetOverlay.setFocus(call.argument<Boolean>("focus") ?: false) } catch (_: Exception) {}; result.success(true) }
+                    "petSleep" -> { try { PetOverlay.setSleep(call.argument<Boolean>("sleep") ?: false) } catch (_: Exception) {}; result.success(true) }
+                    "petNewMessage" -> { try { PetOverlay.newMessage() } catch (_: Exception) {}; result.success(true) }
+                    "petClearDot" -> { try { PetOverlay.clearDot() } catch (_: Exception) {}; result.success(true) }
                     "notify" -> {
                         val id = call.argument<Int>("id") ?: 9801
                         val title = call.argument<String>("title") ?: "消息"
@@ -1390,5 +1410,418 @@ class FocusDoneReceiver : android.content.BroadcastReceiver() {
                 nm.notify(9901, b.build())
             } catch (_: Exception) {}
         }
+    }
+}
+
+
+object PetOverlay {
+    private var app: Context? = null
+    private var wm: android.view.WindowManager? = null
+    private var view: PetView? = null
+    private var lp: android.view.WindowManager.LayoutParams? = null
+    private var screenOn = true
+    private var receiverRegistered = false
+    private var sizeDp = 48
+    private var focus = false
+    private var sleep = false
+    private val h = android.os.Handler(android.os.Looper.getMainLooper())
+    private var tickRunnable: Runnable? = null
+    private var screenReceiver: BroadcastReceiver? = null
+
+    fun init(ctx: Context) {
+        if (app != null) return
+        app = ctx.applicationContext
+        wm = app?.getSystemService(Context.WINDOW_SERVICE) as? android.view.WindowManager
+        val rec = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                when (i.action) {
+                    Intent.ACTION_SCREEN_OFF -> { screenOn = false; stopTick(); view?.screenOn = false; view?.invalidate() }
+                    Intent.ACTION_SCREEN_ON -> { screenOn = true; view?.screenOn = true; startTick() }
+                    Intent.ACTION_USER_PRESENT -> { screenOn = true; view?.screenOn = true; startTick() }
+                }
+            }
+        }
+        screenReceiver = rec
+        try {
+            val f = IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            }
+            app?.registerReceiver(rec, f)
+            receiverRegistered = true
+        } catch (_: Exception) {}
+        screenOn = try {
+            val pm = app?.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+            pm?.isInteractive ?: true
+        } catch (_: Exception) { true }
+    }
+
+    fun hasPermission(ctx: Context): Boolean {
+        return try { android.provider.Settings.canDrawOverlays(ctx) } catch (_: Exception) { false }
+    }
+
+    fun requestPermission(ctx: Context) {
+        try {
+            val i = Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${ctx.packageName}"))
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(i)
+        } catch (_: Exception) {}
+    }
+
+    fun sync(ctx: Context, on: Boolean, size: Int, focusOn: Boolean, sleepOn: Boolean) {
+        init(ctx)
+        focus = focusOn
+        sleep = sleepOn
+        sizeDp = size.coerceIn(28, 80)
+        view?.apply { focus = focusOn; sleep = sleepOn }
+        if (!on) {
+            hide()
+            return
+        }
+        if (!hasPermission(ctx)) return
+        if (view == null) show(ctx) else updateSize()
+    }
+
+    fun setFocus(v: Boolean) { focus = v; view?.focus = v; view?.invalidate() }
+    fun setSleep(v: Boolean) { sleep = v; view?.sleep = v; view?.invalidate(); if (view != null) { if (spanActive()) startTick() else startTick() } }
+    fun newMessage() { view?.let { it.dot = true; it.invalidate() } }
+    fun clearDot() { view?.let { it.dot = false; it.invalidate() } }
+
+    private fun spanActive(): Boolean = view != null && screenOn
+
+    private fun dp(v: Int): Int {
+        val a = app ?: return v
+        return (v * a.resources.displayMetrics.density).toInt()
+    }
+
+    private fun screenSize(): Pair<Int, Int> {
+        val a = app ?: return 1080 to 1920
+        val dm = a.resources.displayMetrics
+        return dm.widthPixels to dm.heightPixels
+    }
+
+    private fun show(ctx: Context) {
+        val wmm = wm ?: return
+        val sp = app!!.getSharedPreferences("desktop_pet", Context.MODE_PRIVATE)
+        val w = dp(sizeDp + 20)
+        val hgt = dp(sizeDp + 26)
+        val (sw, sh) = screenSize()
+        var x = sp.getInt("x", -1)
+        var y = sp.getInt("y", -1)
+        if (x < 0) x = sw - w
+        if (y < 0) y = (sh * 0.55f).toInt()
+        x = x.coerceIn(0, (sw - w).coerceAtLeast(0))
+        y = y.coerceIn(dp(24), (sh - hgt - dp(24)).coerceAtLeast(dp(24)))
+        val type = if (android.os.Build.VERSION.SDK_INT >= 26)
+            android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        else
+            android.view.WindowManager.LayoutParams.TYPE_PHONE
+        val params = android.view.WindowManager.LayoutParams(
+            w, hgt, type,
+            android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            android.graphics.PixelFormat.TRANSLUCENT
+        )
+        params.gravity = android.view.Gravity.TOP or android.view.Gravity.START
+        params.x = x
+        params.y = y
+        val v = PetView(ctx, this)
+        v.focus = focus
+        v.sleep = sleep
+        v.screenOn = screenOn
+        view = v
+        lp = params
+        try { wmm.addView(v, params) } catch (_: Exception) { view = null; lp = null; return }
+        startTick()
+    }
+
+    private fun updateSize() {
+        val v = view ?: return
+        val wmm = wm ?: return
+        val params = lp ?: return
+        val (sw, sh) = screenSize()
+        val w = dp(sizeDp + 20)
+        val hgt = dp(sizeDp + 26)
+        params.width = w
+        params.height = hgt
+        params.x = params.x.coerceIn(0, (sw - w).coerceAtLeast(0))
+        params.y = params.y.coerceIn(dp(24), (sh - hgt - dp(24)).coerceAtLeast(dp(24)))
+        try { wmm.updateViewLayout(v, params) } catch (_: Exception) {}
+        v.invalidate()
+    }
+
+    fun hide() {
+        stopTick()
+        val v = view
+        val wmm = wm
+        if (v != null && wmm != null) {
+            try { wmm.removeView(v) } catch (_: Exception) {}
+        }
+        view = null
+        lp = null
+    }
+
+    private fun startTick() {
+        stopTick()
+        if (view == null || !screenOn) return
+        val delay = when { sleep -> 420L; focus -> 260L; else -> 70L }
+        val r = object : Runnable {
+            override fun run() {
+                val v = view ?: return
+                if (!screenOn) return
+                v.tick()
+                h.postDelayed(this, if (sleep) 420L else if (focus) 260L else 70L)
+            }
+        }
+        tickRunnable = r
+        h.postDelayed(r, delay)
+    }
+
+    private fun stopTick() {
+        tickRunnable?.let { h.removeCallbacks(it) }
+        tickRunnable = null
+    }
+
+    fun moveBy(dx: Float, dy: Float) {
+        val params = lp ?: return
+        val wmm = wm ?: return
+        val v = view ?: return
+        val (sw, sh) = screenSize()
+        params.x = (params.x + dx.toInt()).coerceIn(0, (sw - params.width).coerceAtLeast(0))
+        params.y = (params.y + dy.toInt()).coerceIn(dp(24), (sh - params.height - dp(24)).coerceAtLeast(dp(24)))
+        try { wmm.updateViewLayout(v, params) } catch (_: Exception) {}
+    }
+
+    fun snapToEdge() {
+        val params = lp ?: return
+        val wmm = wm ?: return
+        val v = view ?: return
+        val (sw, _) = screenSize()
+        val target = if (params.x + params.width / 2 < sw / 2) 0 else sw - params.width
+        val start = params.x
+        val anim = android.animation.ValueAnimator.ofInt(start, target)
+        anim.duration = 220
+        anim.addUpdateListener {
+            params.x = (it.animatedValue as Int)
+            try { wmm.updateViewLayout(v, params) } catch (_: Exception) {}
+        }
+        anim.start()
+        try {
+            app?.getSharedPreferences("desktop_pet", Context.MODE_PRIVATE)?.edit()?.putInt("x", target)?.putInt("y", params.y)?.apply()
+        } catch (_: Exception) {}
+    }
+
+    fun savePos() {
+        val params = lp ?: return
+        try {
+            app?.getSharedPreferences("desktop_pet", Context.MODE_PRIVATE)?.edit()?.putInt("x", params.x)?.putInt("y", params.y)?.apply()
+        } catch (_: Exception) {}
+    }
+
+    fun onTap() {
+        view?.let { it.spawnBubbles(5); it.dot = false; it.invalidate() }
+    }
+
+    fun onLongPress() {
+        view?.let { it.dot = false; it.invalidate() }
+        try {
+            val i = Intent(app, MainActivity::class.java)
+            i.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            i.putExtra("openPage", "chat")
+            app?.startActivity(i)
+        } catch (_: Exception) {}
+    }
+}
+
+class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
+    var focus = false
+    var sleep = false
+    var screenOn = true
+    var dot = false
+    private val strips = ArrayList<android.graphics.Bitmap?>()
+    private val frameCounts = intArrayOf(6, 6, 6, 4, 6)
+    private val fpsList = intArrayOf(5, 6, 3, 6, 8)
+    private val bubbles = ArrayList<FloatArray>() // x,y,r,startMs
+    private val hnd = android.os.Handler(android.os.Looper.getMainLooper())
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#7788A8")
+        textAlign = android.graphics.Paint.Align.CENTER
+        isFakeBoldText = true
+    }
+    private var actionType = 0 // 0 idle, 1 doze, 2 stretch
+    private var actionUntil = 0L
+    private var nextActionAt = System.currentTimeMillis() + 6000L
+    private var downX = 0f
+    private var downY = 0f
+    private var lastX = 0f
+    private var lastY = 0f
+    private var dragging = false
+    private var longFired = false
+    private var longRunnable: Runnable? = null
+
+    init {
+        try {
+            val am = ctx.assets
+            for (i in 1..5) {
+                try {
+                    am.open("flutter_assets/assets/www/whale/strip$i.png").use { ins ->
+                        strips.add(android.graphics.BitmapFactory.decodeStream(ins))
+                    }
+                } catch (_: Exception) { strips.add(null) }
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun dp(v: Float): Float = v * resources.displayMetrics.density
+
+    fun tick() {
+        val now = System.currentTimeMillis()
+        val up = android.os.SystemClock.uptimeMillis()
+        if (!sleep && !focus && now >= nextActionAt) {
+            val pick = (Math.random() * 3).toInt()
+            actionType = pick + 1
+            actionUntil = now + when (actionType) { 1 -> 3000L; 2 -> 1300L; else -> 1800L }
+            if (actionType == 3) spawnBubbles(2)
+            nextActionAt = now + 9000L + (Math.random() * 9000).toLong()
+        }
+        if (actionType != 0 && now >= actionUntil) actionType = 0
+        // 清理过期泡泡
+        val it = bubbles.iterator()
+        while (it.hasNext()) {
+            val b = it.next()
+            if (now - b[3].toLong() > 1600L) it.remove()
+        }
+        invalidate()
+    }
+
+    fun spawnBubbles(n: Int) {
+        val now = System.currentTimeMillis().toFloat()
+        for (i in 0 until n) {
+            bubbles.add(floatArrayOf(
+                dp(8f + (Math.random() * 20f)),
+                dp(10f + Math.random() * 6f),
+                dp(1.8f + Math.random() * 2.8f),
+                now - i * 80f
+            ))
+        }
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (!screenOn) return
+        val now = System.currentTimeMillis()
+        val up = android.os.SystemClock.uptimeMillis()
+        val w = width.toFloat()
+        val hgt = height.toFloat()
+        val petSize = Math.min(w, hgt) - dp(22f)
+        val left = (w - petSize) / 2f
+        val top = hgt - petSize - dp(2f)
+        var bob = 0f
+        if (!sleep) {
+            val amp = if (focus) dp(0.8f) else dp(1.8f)
+            bob = Math.sin(up / 900.0).toFloat() * amp
+        }
+        canvas.save()
+        if (actionType == 2 && !focus && !sleep) {
+            val p = ((now - (actionUntil - 1300L)) / 1300f).coerceIn(0f, 1f)
+            val s = 1f + Math.sin(p * Math.PI).toFloat() * 0.08f
+            canvas.scale(s, 1f / s, w / 2f, top + petSize / 2f)
+        }
+        var drew = false
+        val bmp = strips.getOrNull(if (sleep) 3 else 0)
+        if (bmp != null) {
+            val idx = if (focus || sleep) 0 else ((up / 1000f * fpsList[0]).toInt() % frameCounts[0])
+            val fw = bmp.width / frameCounts[0]
+            val src = android.graphics.Rect(idx * fw, 0, (idx + 1) * fw, bmp.height)
+            val dst = android.graphics.RectF(left, top + bob, left + petSize, top + petSize + bob)
+            canvas.drawBitmap(bmp, src, dst, paint)
+            drew = true
+        }
+        if (!drew) {
+            // 兜底：矢量小鲸鱼
+            paint.style = android.graphics.Paint.Style.FILL
+            paint.color = android.graphics.Color.parseColor("#7FAED6")
+            canvas.drawOval(android.graphics.RectF(left, top + petSize * 0.35f + bob, left + petSize * 0.86f, top + petSize * 0.88f + bob), paint)
+            paint.color = android.graphics.Color.parseColor("#F2F7FB")
+            canvas.drawOval(android.graphics.RectF(left + petSize * 0.18f, top + petSize * 0.58f + bob, left + petSize * 0.72f, top + petSize * 0.85f + bob), paint)
+            paint.color = android.graphics.Color.parseColor("#3D4A5A")
+            canvas.drawCircle(left + petSize * 0.30f, top + petSize * 0.52f + bob, petSize * 0.035f, paint)
+        }
+        canvas.restore()
+        // 睡觉 zzz
+        if (sleep) {
+            textPaint.textSize = dp(10f)
+            val t = (now / 800L) % 3L
+            canvas.drawText("z", w * 0.76f, hgt * 0.30f - t * dp(1.5f), textPaint)
+            textPaint.textSize = dp(7f)
+            canvas.drawText("z", w * 0.86f, hgt * 0.20f - t * dp(1.2f), textPaint)
+        }
+        // 打瞌睡小 Z
+        if (actionType == 1 && !focus && !sleep) {
+            textPaint.textSize = dp(8f)
+            canvas.drawText("z", w * 0.78f, hgt * 0.32f, textPaint)
+        }
+        // 泡泡
+        for (b in bubbles) {
+            val age = (now - b[3].toLong()) / 1600f
+            if (age < 0f || age > 1f) continue
+            val alpha = ((1f - age) * 170).toInt().coerceIn(0, 255)
+            paint.style = android.graphics.Paint.Style.STROKE
+            paint.strokeWidth = dp(1.2f)
+            paint.color = android.graphics.Color.argb(alpha, 140, 190, 230)
+            canvas.drawCircle(b[0] + Math.sin((age * 6f + b[1])).toFloat() * dp(2f), b[1] - age * dp(16f), b[2], paint)
+            paint.style = android.graphics.Paint.Style.FILL
+        }
+        // 新消息小点
+        if (dot) {
+            paint.style = android.graphics.Paint.Style.FILL
+            paint.color = android.graphics.Color.parseColor("#FF4D4F")
+            canvas.drawCircle(w - dp(10f), dp(9f), dp(3.2f), paint)
+        }
+    }
+
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                downX = e.rawX; downY = e.rawY; lastX = downX; lastY = downY
+                dragging = false; longFired = false
+                val r = Runnable {
+                    if (!dragging && !longFired) {
+                        longFired = true
+                        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                        ctl.onLongPress()
+                    }
+                }
+                longRunnable = r
+                hnd.postDelayed(r, 520L)
+                return true
+            }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                val dx = e.rawX - lastX
+                val dy = e.rawY - lastY
+                if (!dragging && Math.hypot((e.rawX - downX).toDouble(), (e.rawY - downY).toDouble()) > dp(6f)) {
+                    dragging = true
+                    longRunnable?.let { hnd.removeCallbacks(it) }
+                }
+                if (dragging) ctl.moveBy(dx, dy)
+                lastX = e.rawX; lastY = e.rawY
+                return true
+            }
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                longRunnable?.let { hnd.removeCallbacks(it) }
+                if (dragging) {
+                    ctl.snapToEdge()
+                    hnd.postDelayed({ ctl.savePos() }, 260L)
+                } else if (!longFired) {
+                    ctl.onTap()
+                }
+                dragging = false
+                return true
+            }
+        }
+        return super.onTouchEvent(e)
     }
 }

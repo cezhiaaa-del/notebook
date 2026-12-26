@@ -7,11 +7,13 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'chat_store.dart';
 import 'music_store.dart';
+import 'pet.dart';
 
 /// 睡前模式配置：
 /// settings['sleep'] = {on: bool, start: 'HH:mm', duration: 15|30|60,
 ///   source: 'noise'|'playlist', trackUrl: '', trackName: ''}
 class SleepMode {
+  static bool active = false;
   static Map<String, dynamic> cfgOf(Map<String, dynamic> settings) {
     final base = <String, dynamic>{
       'on': false,
@@ -202,6 +204,8 @@ class _SleepModePageState extends State<SleepModePage> {
   }
 
   Future<void> _start() async {
+    SleepMode.active = true;
+    unawaited(DesktopPet.setSleep(true));
     final cfg = SleepMode.cfgOf(widget.store.settings);
     final minutes = int.tryParse((cfg['duration'] ?? 15).toString()) ?? 15;
     _leftSec = minutes * 60;
@@ -271,6 +275,8 @@ class _SleepModePageState extends State<SleepModePage> {
 
   @override
   void dispose() {
+    SleepMode.active = false;
+    unawaited(DesktopPet.setSleep(false));
     _ticker?.cancel();
     _autoStop?.cancel();
     unawaited(_player.stop());
