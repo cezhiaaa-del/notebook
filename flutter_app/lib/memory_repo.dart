@@ -173,8 +173,7 @@ class MemoryRepo {
       if (oldBody.isEmpty) {
         hit['body'] = newBody;
       } else if (!oldBody.contains(newBody)) {
-        hit['body'] = sim(newBody, oldBody) >= 0.9 ? newBody : '$oldBody
-$newBody';
+        hit['body'] = sim(newBody, oldBody) >= 0.9 ? newBody : '$oldBody' + chr(10) + '$newBody';
       }
     }
     final oldTitle = (hit['title'] ?? '').toString();

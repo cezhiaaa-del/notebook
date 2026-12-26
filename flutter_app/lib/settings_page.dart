@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'chat_store.dart';
+import 'memory_repo.dart';
 import 'chat_api.dart';
 import 'theme.dart';
 import 'tts.dart';
