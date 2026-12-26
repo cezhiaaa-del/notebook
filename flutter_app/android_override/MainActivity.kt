@@ -1434,6 +1434,7 @@ object PetOverlay {
     private var bubbleLp: android.view.WindowManager.LayoutParams? = null
     private var bubbleHide: Runnable? = null
     private var snackPopup: PopupWindow? = null
+    private var snackHide: Runnable? = null
     private var lastInteract = System.currentTimeMillis()
     private var lastPeekAt = 0L
     private var peekBusy = false
@@ -1486,7 +1487,7 @@ object PetOverlay {
         focus = focusOn
         sleep = sleepOn
         sizeDp = size.coerceIn(40, 120)
-        view?.apply { focus = focusOn; sleep = sleepOn }
+        view?.apply { focus = focusOn; sleep = sleepOn; if (sleepOn && sleepSince == 0L) sleepSince = System.currentTimeMillis(); if (!sleepOn) sleepSince = 0L }
         try {
             val pm = app?.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
             val inter = pm?.isInteractive ?: true
@@ -1503,7 +1504,7 @@ object PetOverlay {
     }
 
     fun setFocus(v: Boolean) { focus = v; view?.focus = v; view?.invalidate() }
-    fun setSleep(v: Boolean) { sleep = v; view?.sleep = v; view?.invalidate(); if (view != null) { if (spanActive()) startTick() else startTick() } }
+    fun setSleep(v: Boolean) { sleep = v; view?.sleep = v; view?.sleepSince = if (v) System.currentTimeMillis() else 0L; view?.invalidate(); if (view != null) startTick() }
     fun newMessage() { view?.let { it.dot = true; it.invalidate() } }
     fun clearDot() { view?.let { it.dot = false; it.invalidate() } }
 
@@ -1530,7 +1531,8 @@ object PetOverlay {
         var y = sp.getInt("y", -1)
         if (x < 0) x = sw - w
         if (y < 0) y = (sh * 0.55f).toInt()
-        x = x.coerceIn(0, (sw - w).coerceAtLeast(0))
+        // 静止时靠屏幕边
+        x = if (x + w / 2 < sw / 2) 0 else (sw - w).coerceAtLeast(0)
         y = y.coerceIn(dp(24), (sh - hgt - dp(24)).coerceAtLeast(dp(24)))
         val type = if (android.os.Build.VERSION.SDK_INT >= 26)
             android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -1691,7 +1693,7 @@ object PetOverlay {
                 bubbleLp = p
             }
             val tv = bubbleView ?: return
-            tv.text = text
+            tv.text = if (text.length > 12) text.substring(0, 12) else text
             val pl = lp
             val (sw, _) = screenSize()
             bubbleLp?.let { p ->
@@ -1704,7 +1706,7 @@ object PetOverlay {
             bubbleHide?.let { h.removeCallbacks(it) }
             val r = Runnable { hideBubble() }
             bubbleHide = r
-            h.postDelayed(r, 2600L)
+            h.postDelayed(r, 2000L)
         } catch (_: Exception) {}
     }
 
@@ -1720,6 +1722,8 @@ object PetOverlay {
     }
 
     private fun dismissSnack() {
+        snackHide?.let { h.removeCallbacks(it) }
+        snackHide = null
         try { snackPopup?.dismiss() } catch (_: Exception) {}
         snackPopup = null
     }
@@ -1738,52 +1742,59 @@ object PetOverlay {
         showSnackPopup()
     }
 
-    private fun pill(a: Context, label: String, color: Int, onTap: () -> Unit): TextView {
+    private fun roundIcon(a: Context, icon: String, color: Int, onTap: () -> Unit): TextView {
         return TextView(a).apply {
-            text = label
-            textSize = 12.5f
-            setTextColor(android.graphics.Color.parseColor("#3A3A3C"))
+            text = icon
+            textSize = 19f
             gravity = android.view.Gravity.CENTER
-            setPadding(dp(11), dp(8), dp(11), dp(8))
+            val d = dp(40)
+            layoutParams = android.widget.LinearLayout.LayoutParams(d, d).apply { setMargins(dp(4), 0, dp(4), 0) }
             val bg = android.graphics.drawable.GradientDrawable()
+            bg.shape = android.graphics.drawable.GradientDrawable.OVAL
             bg.setColor(color)
-            bg.cornerRadius = dp(15).toFloat()
+            bg.setStroke(dp(1), 0x33888888)
             background = bg
+            elevation = dp(3).toFloat()
             setOnClickListener { onTap() }
-            layoutParams = android.widget.LinearLayout.LayoutParams(
-                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
-                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { setMargins(dp(3), 0, dp(3), 0) }
         }
     }
 
     private fun showSnackPopup() {
         val a = app ?: return
         val v = view ?: return
+        val p = lp ?: return
         dismissSnack()
         try {
             val row = android.widget.LinearLayout(a)
             row.orientation = android.widget.LinearLayout.HORIZONTAL
             row.gravity = android.view.Gravity.CENTER_VERTICAL
-            row.setPadding(dp(7), dp(6), dp(7), dp(6))
-            val bg = android.graphics.drawable.GradientDrawable()
-            bg.setColor(0xF2FFFDF8.toInt())
-            bg.cornerRadius = dp(22).toFloat()
-            bg.setStroke(dp(1), 0x33888888)
-            row.background = bg
-            row.elevation = dp(8).toFloat()
-            row.addView(pill(a, "🐟 小鱼干", 0xFFFFE3B8.toInt()) { dismissSnack(); onFeed("小鱼干") })
-            row.addView(pill(a, "🍓 草莓", 0xFFFFD3DC.toInt()) { dismissSnack(); onFeed("草莓") })
-            row.addView(pill(a, "☕ 热可可", 0xFFE8D8C8.toInt()) { dismissSnack(); onFeed("热可可") })
-            row.addView(pill(a, "聊天", 0xFFDDEBFA.toInt()) { dismissSnack(); openChat() })
+            row.setPadding(dp(5), dp(5), dp(5), dp(5))
+            row.addView(roundIcon(a, "🐟", 0xFFFFE7C2.toInt()) { dismissSnack(); onFeed("小鱼干") })
+            row.addView(roundIcon(a, "🍓", 0xFFFFD6DE.toInt()) { dismissSnack(); onFeed("草莓") })
+            row.addView(roundIcon(a, "☕", 0xFFE9DCCF.toInt()) { dismissSnack(); onFeed("热可可") })
             val pop = PopupWindow(row, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, true)
             pop.isOutsideTouchable = true
             pop.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
-            pop.elevation = dp(10).toFloat()
-            val yoff = if ((lp?.y ?: 0) > dp(150)) -dp(58) else dp(6)
-            pop.showAsDropDown(v, -dp(64), yoff)
+            pop.elevation = dp(8).toFloat()
+            val (sw, sh) = screenSize()
+            val popW = dp(146)
+            val popH = dp(56)
+            val cxPet = p.x + p.width / 2
+            val px = (cxPet - popW / 2).coerceIn(dp(4), (sw - popW - dp(4)).coerceAtLeast(dp(4)))
+            val py = (if (p.y > dp(80)) (p.y - popH + dp(6)) else (p.y + p.height - dp(6))).coerceIn(dp(28), (sh - popH - dp(24)).coerceAtLeast(dp(28)))
+            pop.showAtLocation(v, android.view.Gravity.TOP or android.view.Gravity.START, px, py)
             snackPopup = pop
+            val r = Runnable { dismissSnack() }
+            snackHide = r
+            h.postDelayed(r, 3000L)
         } catch (_: Exception) {}
+    }
+
+    fun onDoubleTap() {
+        lastInteract = System.currentTimeMillis()
+        dismissSnack()
+        hideBubble()
+        openChat()
     }
 
     fun onQuickTap() {
@@ -1797,15 +1808,13 @@ object PetOverlay {
         if (pokeTimes.size >= 4) {
             pokeTimes.clear()
             bump("poke")
-            v.react("angry", 2200L)
+            v.react("angry", 1300L)
             v.spawnHearts(2, 2)
             say("angry")
         } else {
-            v.react("pat", 1300L)
-            v.spawnBubbles(3)
-            v.spawnHearts(3, 0)
-            v.tapBurstUntil = now + 500L
-            say("pat")
+            v.react("pat", 1000L)
+            v.spawnHearts(2, 0)
+            if (Math.random() < 0.35) say("pat")
         }
         v.invalidate()
     }
@@ -1824,13 +1833,13 @@ object PetOverlay {
         val dizzy = dist > dp(110) || dur > 1900L
         if (dizzy) {
             bump("dizzy")
-            v.react("dizzy", 2600L)
-            v.spawnHearts(4, 1)
-            say("dizzy")
+            v.react("dizzy", 1300L)
+            v.spawnHearts(1, 1)
+            if (Math.random() < 0.55) say("dizzy")
         } else {
             v.react("flop", 900L)
-            v.spawnBubbles(3)
-            say("flop")
+            v.spawnBubbles(2)
+            if (Math.random() < 0.4) say("flop")
         }
         snapToEdge()
         peekBusy = false
@@ -1840,10 +1849,9 @@ object PetOverlay {
         val v = view ?: return
         lastInteract = System.currentTimeMillis()
         bump("feed")
-        v.react("feed", 1600L)
-        v.spawnHearts(5, 1)
-        v.spawnBubbles(2)
-        say("feed_" + name)
+        v.react("feed", 1000L)
+        v.spawnHearts(2, 1)
+        if (Math.random() < 0.75) say("feed_" + name)
     }
 
     private fun maybePeek(afterDrag: Boolean = false) {
@@ -1868,8 +1876,8 @@ object PetOverlay {
         peekBusy = true
         lastPeekAt = System.currentTimeMillis()
         bump("peek")
-        say("peek")
-        v.react("peek", 3000L)
+        if (Math.random() < 0.5) say("peek")
+        v.react("peek", 1600L)
         val left = p.x + p.width / 2 < sw / 2
         val home = if (left) 0 else sw - p.width
         val hideX = if (left) -(p.width * 32 / 100) else sw - p.width + (p.width * 32 / 100)
@@ -1897,10 +1905,9 @@ object PetOverlay {
         if (v.focus || v.sleep || snackPopup != null || peekBusy) return
         lastInteract = System.currentTimeMillis()
         bump("miss")
-        v.react("clingy", 2600L)
-        v.spawnHearts(6, 0)
-        v.spawnBubbles(3)
-        say("clingy")
+        v.react("clingy", 1300L)
+        v.spawnHearts(3, 0)
+        if (Math.random() < 0.8) say("clingy")
     }
 
     fun onTick() {
@@ -1952,6 +1959,9 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
     private val bubbles = ArrayList<FloatArray>() // x,y,r,startMs
     private val hearts = ArrayList<FloatArray>() // x,y,size,startMs,type
     private var reactKind = ""
+    var sleepSince = 0L
+    private var lastTapAt = 0L
+    private var tapRunnable: Runnable? = null
     private var reactUntil = 0L
     private var draggingNow = false
     private var downTime = 0L
@@ -2007,6 +2017,9 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
     fun react(kind: String, ms: Long) {
         reactKind = kind
         reactUntil = System.currentTimeMillis() + ms
+        bubbles.clear()
+        hearts.clear()
+        actionType = 0
         invalidate()
     }
 
@@ -2038,14 +2051,14 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
 
     fun tick() {
         val now = System.currentTimeMillis()
-        if (!sleep && !focus && now >= nextActionAt) {
+        if (!sleep && !focus && reactKind.isEmpty() && now >= nextActionAt) {
             val pick = (Math.random() * 3).toInt()
             actionType = pick + 1
-            actionUntil = now + when (actionType) { 1 -> 2800L; 2 -> 1300L; else -> 1800L }
-            if (actionType == 3) spawnBubbles(7)
-            nextActionAt = now + 6500L + (Math.random() * 6500).toLong()
+            actionUntil = now + when (actionType) { 1 -> 1800L; 2 -> 1300L; else -> 1000L }
+            if (actionType == 3) spawnBubbles(3)
+            nextActionAt = now + 8000L + (Math.random() * 7000).toLong()
         }
-        if (!sleep && !focus && actionType == 0 && now >= nextBubbleAt) {
+        if (!sleep && !focus && actionType == 0 && reactKind.isEmpty() && hearts.isEmpty() && now >= nextBubbleAt) {
             spawnBubbles(1)
             nextBubbleAt = now + 3200L + (Math.random() * 3200).toLong()
         }
@@ -2056,12 +2069,12 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
         val it = bubbles.iterator()
         while (it.hasNext()) {
             val b = it.next()
-            if (now - b[3].toLong() > 2300L) it.remove()
+            if (now - b[3].toLong() > 1000L) it.remove()
         }
         val hit = hearts.iterator()
         while (hit.hasNext()) {
             val hh = hit.next()
-            if (now - hh[3].toLong() > 1900L) hit.remove()
+            if (now - hh[3].toLong() > 1000L) hit.remove()
         }
         if (reactKind.isNotEmpty() && now >= reactUntil) reactKind = ""
         invalidate()
@@ -2078,7 +2091,7 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
             bubbles.add(floatArrayOf(
                 cx + ((Math.random() - 0.5) * 44f * resources.displayMetrics.density).toFloat(),
                 cy + ((Math.random() - 0.5) * 12f * resources.displayMetrics.density).toFloat(),
-                dp((2.6f + Math.random() * 3.4).toFloat()),
+                dp((2.4f + Math.random() * 2.6).toFloat()),
                 now - i * 70f
             ))
         }
@@ -2198,14 +2211,14 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
             canvas.drawOval(android.graphics.RectF(-half * 0.55f, -half * 0.32f, half * 0.1f, half * 0.42f), paint)
         }
         canvas.restore()
-        // 爱心贴纸（互动反馈）
+        // 爱心贴纸：一次最多一种特效，数量少，1 秒消失
         for (hh in hearts) {
-            val age = (now - hh[3].toLong()) / 1900f
+            val age = (now - hh[3].toLong()) / 1000f
             if (age < 0f || age > 1f) continue
             val alpha = ((1f - age) * 235).toInt().coerceIn(0, 255)
-            val hx = hh[0] + Math.sin((age * 5f + hh[1] / 14f).toDouble()).toFloat() * dp(3f)
-            val hy = hh[1] - age * dp(22f)
-            val rad = hh[2] * (1f + age * 0.18f)
+            val hx = hh[0] + Math.sin((age * 4f + hh[1] / 14f).toDouble()).toFloat() * dp(1.8f)
+            val hy = hh[1] - age * dp(12f)
+            val rad = hh[2] * (1f - age * 0.12f)
             val tp = hh[4].toInt()
             paint.style = android.graphics.Paint.Style.FILL
             paint.color = when (tp) {
@@ -2215,60 +2228,50 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
             }
             canvas.drawPath(heartPath(hx, hy, rad), paint)
         }
-        // 睡前模式：星星 + zzz
+        // 睡觉：只出一次 Zzz，1 秒淡出（没有常驻闪光）
         if (sleep) {
-            val ph = (android.os.SystemClock.uptimeMillis() % 2400L) / 2400f
-            sparkle(canvas, w * 0.78f, hgt * 0.22f, dp(5.5f), (140 + 110 * Math.abs(Math.sin(ph * Math.PI * 4f))).toInt(), 255, 212, 92)
-            sparkle(canvas, w * 0.90f, hgt * 0.33f, dp(3.8f), (120 + 110 * Math.abs(Math.sin(ph * Math.PI * 4f + 1.3f))).toInt(), 255, 212, 92)
-            sparkle(canvas, w * 0.68f, hgt * 0.12f, dp(3.0f), (110 + 100 * Math.abs(Math.sin(ph * Math.PI * 4f + 2.4f))).toInt(), 255, 228, 140)
-            textPaint.color = android.graphics.Color.parseColor("#7788A8")
-            textPaint.textSize = dp(14f)
-            val t = (now / 800L) % 3L
-            canvas.drawText("z", w * 0.82f, hgt * 0.42f - t * dp(2.0f), textPaint)
-            textPaint.textSize = dp(9f)
-            canvas.drawText("z", w * 0.90f, hgt * 0.31f - t * dp(1.6f), textPaint)
-        }
-        // 打瞌睡：小 z + 打转的小星星
-        if (doze) {
-            val ph = (android.os.SystemClock.uptimeMillis() % 1800L) / 1800f
-            sparkle(canvas, w * 0.76f, hgt * 0.26f, dp(4.0f), (150 + 90 * Math.abs(Math.sin(ph * Math.PI * 3f))).toInt(), 255, 212, 92)
-            sparkle(canvas, w * 0.88f, hgt * 0.18f, dp(2.8f), (110 + 90 * Math.abs(Math.sin(ph * Math.PI * 3f + 1.7f))).toInt(), 255, 228, 140)
-            textPaint.color = android.graphics.Color.parseColor("#7788A8")
-            textPaint.textSize = dp(11f)
-            canvas.drawText("z", w * 0.82f, hgt * 0.36f - ph * dp(3f), textPaint)
-        }
-        // 伸懒腰：两侧小弧线特效
-        if (actionType == 2 && !focus && !sleep) {
-            val p2 = ((now - (actionUntil - 1300L)) / 1300f).coerceIn(0f, 1f)
-            val al = (Math.sin(p2 * Math.PI) * 170).toInt().coerceIn(0, 255)
-            paint.style = android.graphics.Paint.Style.STROKE
-            paint.strokeWidth = dp(1.6f)
-            paint.strokeCap = android.graphics.Paint.Cap.ROUND
-            paint.color = android.graphics.Color.argb(al, 120, 180, 235)
-            val rr = side * 0.43f
-            canvas.drawArc(android.graphics.RectF(cx - rr, cy - rr, cx + rr, cy + rr), 150f, 45f, false, paint)
-            canvas.drawArc(android.graphics.RectF(cx - rr, cy - rr, cx + rr, cy + rr), -15f, 45f, false, paint)
-            paint.style = android.graphics.Paint.Style.FILL
-        }
-        // 点一下：小星星迸出来
-        if (now < tapBurstUntil) {
-            val p3 = (1f - (tapBurstUntil - now) / 650f).coerceIn(0f, 1f)
-            val al = ((1f - p3) * 220).toInt().coerceIn(0, 255)
-            val rr = dp(12f) + p3 * dp(20f)
-            for (k in 0 until 6) {
-                val ang = Math.toRadians((k * 60 + p3 * 30).toDouble())
-                sparkle(canvas, (cx + Math.cos(ang) * rr).toFloat(), (hgt * 0.22f + Math.sin(ang) * rr * 0.55).toFloat(), dp(3.2f), al, 255, 214, 110)
+            val el = (now - sleepSince) / 1000f
+            if (el >= 0f && el < 1f) {
+                val al = ((1f - el) * 235).toInt().coerceIn(0, 255)
+                textPaint.color = android.graphics.Color.argb(al, 120, 136, 168)
+                textPaint.textSize = dp(12f)
+                canvas.drawText("Zzz", w * 0.80f, hgt * 0.30f - el * dp(10f), textPaint)
             }
         }
-        // 泡泡：从鲸鱼头顶往上飘
+        // 打瞌睡：只出一个小 z，1 秒淡出
+        if (doze) {
+            val el = (now - (actionUntil - 1800L)) / 1000f
+            if (el >= 0f && el < 1f) {
+                val al = ((1f - el) * 220).toInt().coerceIn(0, 255)
+                textPaint.color = android.graphics.Color.argb(al, 130, 146, 178)
+                textPaint.textSize = dp(11f)
+                canvas.drawText("z", w * 0.82f, hgt * 0.30f - el * dp(9f), textPaint)
+            }
+        }
+        // 伸懒腰：两侧弧线，1 秒淡出
+        if (actionType == 2 && !focus && !sleep) {
+            val el = (now - (actionUntil - 1300L)) / 1000f
+            if (el >= 0f && el < 1f) {
+                val al = ((1f - el) * 170).toInt().coerceIn(0, 255)
+                paint.style = android.graphics.Paint.Style.STROKE
+                paint.strokeWidth = dp(1.6f)
+                paint.strokeCap = android.graphics.Paint.Cap.ROUND
+                paint.color = android.graphics.Color.argb(al, 120, 180, 235)
+                val rr = side * 0.43f
+                canvas.drawArc(android.graphics.RectF(cx - rr, cy - rr, cx + rr, cy + rr), 150f, 45f, false, paint)
+                canvas.drawArc(android.graphics.RectF(cx - rr, cy - rr, cx + rr, cy + rr), -15f, 45f, false, paint)
+                paint.style = android.graphics.Paint.Style.FILL
+            }
+        }
+        // 泡泡：3 个以内，1 秒消失
         for (b in bubbles) {
-            val age = (now - b[3].toLong()) / 2300f
+            val age = (now - b[3].toLong()) / 1000f
             if (age < 0f || age > 1f) continue
             val alpha = ((1f - age) * 200).toInt().coerceIn(0, 255)
-            val bx = b[0] + Math.sin(((age * 6f + b[1]) / 12f).toDouble()).toFloat() * dp(2.2f)
-            val by = b[1] - age * dp(18f)
+            val bx = b[0] + Math.sin(((age * 5f + b[1]) / 12f).toDouble()).toFloat() * dp(1.8f)
+            val by = b[1] - age * dp(10f)
             paint.style = android.graphics.Paint.Style.STROKE
-            paint.strokeWidth = dp(1.5f)
+            paint.strokeWidth = dp(1.4f)
             paint.color = android.graphics.Color.argb(alpha, 115, 180, 235)
             canvas.drawCircle(bx, by, b[2], paint)
             paint.style = android.graphics.Paint.Style.FILL
@@ -2306,6 +2309,8 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
                 if (!dragging && Math.hypot((e.rawX - downX).toDouble(), (e.rawY - downY).toDouble()) > dp(6f)) {
                     dragging = true
                     draggingNow = true
+                    tapRunnable?.let { hnd.removeCallbacks(it) }
+                    tapRunnable = null
                     ctl.onDragStart()
                     longRunnable?.let { hnd.removeCallbacks(it) }
                 }
@@ -2323,7 +2328,22 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
                     ctl.onDragEnd(dragDist, System.currentTimeMillis() - downTime)
                     hnd.postDelayed({ ctl.savePos() }, 260L)
                 } else if (!longFired) {
-                    ctl.onQuickTap()
+                    val nowUp = System.currentTimeMillis()
+                    if (nowUp - lastTapAt <= 330L) {
+                        tapRunnable?.let { hnd.removeCallbacks(it) }
+                        tapRunnable = null
+                        lastTapAt = 0L
+                        ctl.onDoubleTap()
+                    } else {
+                        lastTapAt = nowUp
+                        val r = Runnable {
+                            tapRunnable = null
+                            lastTapAt = 0L
+                            ctl.onQuickTap()
+                        }
+                        tapRunnable = r
+                        hnd.postDelayed(r, 280L)
+                    }
                 }
                 dragging = false
                 draggingNow = false
