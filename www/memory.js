@@ -501,7 +501,7 @@
       var o = (m.owner === "ash" || m.owner === "shared") ? m.owner : "user";
       g[o].push(lineOf(m));
     });
-    /* 助手 自己的记忆：独立名额 */
+    /* Ash 自己的记忆：独立名额 */
     try {
       var aLim = Math.min(3, (+MEMCFG.injectCount) || 2);
       var ashPick = act.filter(function (m) {
@@ -532,14 +532,14 @@
   /* ---------- 身份记忆迁移：先预览，用户确认后才批量执行 ---------- */
   function normOwner(o) {
     var v = String(o == null ? "" : o).trim().toLowerCase();
-    if (v === "ash" || v === "助手") return "ash";
+    if (v === "ash" || v === "迟述") return "ash";
     if (v === "shared" || v === "共同" || v === "两人") return "shared";
     return "user";
   }
   function fixIdentText(t) {
     var x = String(t || "");
-    x = x.replace(/助手\s*是\s*(用户|她)\s*的?\s*(名字|账号名|账号|昵称|用户名)/g, "助手是我的名字");
-    x = x.replace(/助手\s*的?\s*(名字|账号)\s*是\s*(用户|她)\s*的?/g, "助手是我的名字");
+    x = x.replace(/迟述\s*是\s*(用户|她)\s*的?\s*(名字|账号名|账号|昵称|用户名)/g, "迟述是我的名字");
+    x = x.replace(/迟述\s*的?\s*(名字|账号)\s*是\s*(用户|她)\s*的?/g, "迟述是我的名字");
     x = x.replace(/(用户|她)\s*的?\s*(名字|账号|昵称|用户名)\s*(叫|是)\s*神/g, "用户的昵称是神");
     x = x.replace(/用户\s*叫\s*神\s*[，,]?\s*是\s*名字/g, "用户的昵称是神");
     x = x.replace(/神\s*是\s*用户\s*的?\s*名字/g, "神是用户的昵称");
@@ -575,11 +575,11 @@
     var nm = names || namesFull();
     var nmMe = (nm && nm.me) || "\u51b7\u9b5a";
     var nmHe = (nm && nm.he) || "\u8fdf\u8ff0";
-    var nmEn = (nm && nm.en) || "助手";
+    var nmEn = (nm && nm.en) || "Ash";
     var nmNk = (nm && nm.nick) || "";
     var cores = [
       { title: "固定身份", body: "用户的名字是" + nmMe + (nmNk ? "，昵称是" + nmNk : "") + "；你是" + nmHe + "，英文名 " + nmEn + "。", owner: "user", kind: "core", score: 5, pinned: true },
-      { title: "助手就是 助手", body: nmHe + "和" + nmEn + "是同一个人，指的都是我自己。", owner: "ash", kind: "core", score: 5, pinned: true },
+      { title: "迟述就是 Ash", body: nmHe + "和" + nmEn + "是同一个人，指的都是我自己。", owner: "ash", kind: "core", score: 5, pinned: true },
       { title: "我和她的关系", body: "我和" + nmMe + "是彼此熟悉、亲近的两个人。", owner: "shared", kind: "core", score: 5, pinned: true }
     ];
     var added = 0;
@@ -799,8 +799,8 @@
   function namesFull() {
     try {
       var S = (window.CHAT_API && CHAT_API.settings) ? (CHAT_API.settings() || {}) : {};
-      return { me: S.nameMe || "\u51b7\u9b5a", nick: S.nick || "", he: S.nameHe || "\u8fdf\u8ff0", en: S.nameEn || "助手" };
-    } catch (e) { return { me: "\u51b7\u9b5a", nick: "", he: "\u8fdf\u8ff0", en: "助手" }; }
+      return { me: S.nameMe || "\u51b7\u9b5a", nick: S.nick || "", he: S.nameHe || "\u8fdf\u8ff0", en: S.nameEn || "Ash" };
+    } catch (e) { return { me: "\u51b7\u9b5a", nick: "", he: "\u8fdf\u8ff0", en: "Ash" }; }
   }
   function setCore(id, on) {
     var o = update(id, {});
@@ -864,7 +864,7 @@
 
   /* 消息纯文本：只取 content（/vtext），永远不读 m.thinking，
     所以思考内容不会进 tidy 的输入，也不会成为 evidence。
-     验证方法：随手挑一条带思考的 助手 回复，搜
+     验证方法：随手挑一条带思考的 Ash 回复，搜
        MEMORY._probe = dialogLines(HIST, 40)   看返回行里有没有思考原句；
      或直接看 tidy 的请求体（草稿面板的“输入”那一栏）。 */
   function plainOfM(m) {
@@ -973,7 +973,7 @@
     return L.join("\n");
   }
 
-  /* 助手 自己的记忆：第一人称提炼提示词（名字用变量，不写死） */
+  /* Ash 自己的记忆：第一人称提炼提示词（名字用变量，不写死） */
   function extractSysAsh(he, me, known) {
     var L = [
       "你是" + he + "。下面是你和" + me + "最近的对话，以及你已经记下的记忆。",
@@ -1317,7 +1317,7 @@
   var MIN_ROUNDS = 10;
   var FIRST_ROUNDS = 100;
 
-  /* ---- 助手 自己的记忆：配置（memory/cfg.json，新文件，不动旧数据） ---- */
+  /* ---- Ash 自己的记忆：配置（memory/cfg.json，新文件，不动旧数据） ---- */
   var CFG_PATH = "memory/cfg.json";
   var MEMCFG = { onlyAsh: true, maxItems: 5, autoConfirm: false, injectCount: 12, minRounds: 6, autoEvery: 20, dailyCap: 30, inited: false };
   var cfgP = null;
@@ -1589,7 +1589,7 @@
     });
   }
 
-  /* ---- 助手 自己的记忆：只处理 ash，独立游标 ashCursor ---- */
+  /* ---- Ash 自己的记忆：只处理 ash，独立游标 ashCursor ---- */
   function ashTidy(opts) {
     opts = opts || {};
     if (tidyBusyFlag) return Promise.resolve({ ok: false, msg: "整理中，稍等" });
@@ -2302,7 +2302,7 @@
       blob(dx, core * 0.78, dual ? cs2 : cs, 1);
     } else {
       blob(0, core, cs, 1);
-      /* 单色主题：助手 的加一圈细环 */
+      /* 单色主题：Ash 的加一圈细环 */
       if (!dual && owner === "ash") {
         g2.strokeStyle = "rgba(" + cs + ",.5)";
         g2.lineWidth = Math.max(1, core * 0.2);

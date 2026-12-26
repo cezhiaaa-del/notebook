@@ -678,18 +678,24 @@ class _MemorySettingsState extends State<_MemorySettings> {
   Future<void> _acceptPending(int i) async {
     final it = widget.store.pendingMem[i];
     final now = DateTime.now().millisecondsSinceEpoch;
-    widget.store.memories.add({
-      'id': 'mn${now.toRadixString(36)}',
-      'title': (it['title'] ?? '').toString(),
-      'body': (it['body'] ?? '').toString(),
-      'owner': (it['owner'] ?? 'user').toString(),
-      'score': it['score'] ?? 3,
-      'hits': 0,
-      'created': now,
-      'source': (it['source'] ?? 'chat').toString(),
-      'pinned': false,
-      'evidence': (it['evidence'] ?? '').toString(),
-    });
+    final merged = MemoryRepo.mergeInto(widget.store.memories, it);
+    if (merged == null) {
+      widget.store.memories.add({
+        'id': 'mn${now.toRadixString(36)}',
+        'title': (it['title'] ?? '').toString(),
+        'body': (it['body'] ?? '').toString(),
+        'owner': (it['owner'] ?? 'user').toString(),
+        'score': it['score'] ?? 3,
+        'hits': 0,
+        'created': now,
+        'source': (it['source'] ?? 'chat').toString(),
+        'pinned': false,
+        'evidence': (it['evidence'] ?? '').toString(),
+        'kind': (it['kind'] ?? 'fact').toString(),
+        'tags': it['tags'] ?? <String>[],
+        'date': (it['date'] ?? '').toString(),
+      });
+    }
     widget.store.pendingMem.removeAt(i);
     await widget.store.saveMemories();
     await widget.store.savePending();

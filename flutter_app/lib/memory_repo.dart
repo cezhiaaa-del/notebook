@@ -138,4 +138,59 @@ class MemoryRepo {
         (m['body'] ?? '').toString().trim().isEmpty));
     return before - list.length;
   }
+
+  /// 写入前查重：找到同一件事（同 owner 且相似度 ≥ th）就更新旧条，不新增。
+  static Map<String, dynamic>? mergeInto(
+    List<Map<String, dynamic>> list,
+    Map<String, dynamic> incoming, {
+    double th = 0.6,
+    bool sameDayOnly = false,
+  }) {
+    final owner = (incoming['owner'] ?? 'user').toString();
+    final text = '${incoming['title'] ?? ''}${incoming['body'] ?? ''}';
+    Map<String, dynamic>? hit;
+    var best = 0.0;
+    for (final m in list) {
+      if ((m['owner'] ?? 'user').toString() != owner) continue;
+      if (m['source'] == 'daily' || m['kind'] == 'daily') continue;
+      if (sameDayOnly) {
+        final d1 = (m['date'] ?? '').toString();
+        final d2 = (incoming['date'] ?? '').toString();
+        if (d1.isNotEmpty && d2.isNotEmpty && d1 != d2) continue;
+      }
+      final r = sim('${m['title'] ?? ''}${m['body'] ?? ''}', text);
+      if (r >= th && r > best) {
+        best = r;
+        hit = m;
+      }
+    }
+    if (hit == null) return null;
+    hit['hits'] = ((hit['hits'] as num?) ?? 0).toInt() + 1;
+    // 正文：保留更长的，并把新增的细节补进去
+    final oldBody = (hit['body'] ?? '').toString().trim();
+    final newBody = (incoming['body'] ?? '').toString().trim();
+    if (newBody.isNotEmpty && newBody != oldBody) {
+      if (oldBody.isEmpty) {
+        hit['body'] = newBody;
+      } else if (!oldBody.contains(newBody)) {
+        hit['body'] = sim(newBody, oldBody) >= 0.9 ? newBody : '$oldBody
+$newBody';
+      }
+    }
+    final oldTitle = (hit['title'] ?? '').toString();
+    final newTitle = (incoming['title'] ?? '').toString().trim();
+    if (newTitle.isNotEmpty && newTitle.length > oldTitle.length) hit['title'] = newTitle;
+    if ((incoming['evidence'] ?? '').toString().isNotEmpty && (hit['evidence'] ?? '').toString().isEmpty) {
+      hit['evidence'] = incoming['evidence'];
+    }
+    final tags = <String>{};
+    for (final t in (hit['tags'] as List? ?? const [])) { tags.add(t.toString()); }
+    for (final t in (incoming['tags'] as List? ?? const [])) { tags.add(t.toString()); }
+    hit['tags'] = tags.toList();
+    hit['lastUsed'] = DateTime.now().millisecondsSinceEpoch;
+    if ((incoming['date'] ?? '').toString().isNotEmpty) hit['date'] = incoming['date'];
+    final sc = (incoming['score'] as num?)?.toInt() ?? 0;
+    if (sc > ((hit['score'] as num?) ?? 0).toInt()) hit['score'] = sc;
+    return hit;
+  }
 }

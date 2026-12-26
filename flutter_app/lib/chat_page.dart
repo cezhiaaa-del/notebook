@@ -157,6 +157,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
   Future<void> _checkDaily() async {
     if (_loading || _busy || _proactiveChecking) return;
+    await DailySummary.normalizeExisting(_store);
     await DailySummary.maybeRun(_store);
     await Backup.maybeAutoDaily(_store);
   }
@@ -666,19 +667,25 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         final title = (it['title'] ?? '').toString().trim();
         final body = (it['body'] ?? '').toString().trim();
         if (title.isEmpty && body.isEmpty) continue;
-        // 代码相似度去重（同 owner，阈值 0.6）
+        // 写入前查重：同一件事就更新旧条（保留细节），不新增
         final owner = (it['owner'] ?? 'user').toString();
-        final text = '$title$body';
-        var maybeDup = false;
-        for (final m in _store.memories) {
-          if ((m['owner'] ?? 'user') != owner) continue;
-          if (MemoryRepo.sim('${m['title'] ?? ''}${m['body'] ?? ''}', text) >= 0.6) { maybeDup = true; break; }
+        final incoming = <String, dynamic>{
+          'title': title,
+          'body': body,
+          'owner': owner,
+          'score': (it['score'] as num? ?? 3).toInt(),
+          'tags': it['tags'] ?? <String>[],
+          'evidence': (it['evidence'] ?? '').toString(),
+          'date': (it['date'] ?? '').toString(),
+        };
+        if (MemoryRepo.mergeInto(_store.memories, incoming) != null) {
+          changed = true;
+          continue;
         }
-        for (final m in _store.pendingMem) {
-          if ((m['owner'] ?? 'user') != owner) continue;
-          if (MemoryRepo.sim('${m['title'] ?? ''}${m['body'] ?? ''}', text) >= 0.6) { maybeDup = true; break; }
+        if (MemoryRepo.mergeInto(_store.pendingMem, incoming) != null) {
+          changed = true;
+          continue;
         }
-        if (maybeDup) continue;
 
         final rnd = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
         final item = <String, dynamic>{
