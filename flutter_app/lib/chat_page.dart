@@ -3055,7 +3055,7 @@ class _ImgThumb extends StatelessWidget {
 void _openImageViewer(BuildContext context, String url) {
   Navigator.of(context).push(PageRouteBuilder<void>(
     opaque: false,
-    barrierColor: Colors.black.withValues(alpha: 0.88),
+    barrierColor: Colors.transparent,
     pageBuilder: (_, __, ___) => _ImageViewerPage(url: url),
     transitionsBuilder: (_, anim, __, child) => FadeTransition(opacity: anim, child: child),
     transitionDuration: const Duration(milliseconds: 180),
@@ -3126,68 +3126,83 @@ class _ImageViewerPageState extends State<_ImageViewerPage> {
 
   @override
   Widget build(BuildContext context) {
-    final top = MediaQuery.of(context).padding.top;
     final sizeText = _sizeText(_bytes);
     return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              onTap: () => Navigator.of(context).maybePop(),
-              child: InteractiveViewer(
-                transformationController: _tc,
-                minScale: 1,
-                maxScale: 5,
-                child: Center(child: Hero(tag: 'img_${widget.url.hashCode}_150', child: _pic())),
+      backgroundColor: const Color(0xD9000000),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      height: 46,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xE61B1B1D),
+                        borderRadius: BorderRadius.circular(23),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.image_outlined, size: 18, color: Colors.white70),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(_name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.1)),
+                                if (sizeText.isNotEmpty)
+                                  Text(sizeText, style: const TextStyle(color: Colors.white54, fontSize: 10.5, height: 1.3)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _viewerCircle(Icons.copy_rounded, () {
+                    Clipboard.setData(ClipboardData(text: widget.url));
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('已复制图片'), duration: Duration(milliseconds: 900)));
+                  }),
+                  const SizedBox(width: 8),
+                  _viewerCircle(Icons.close, () => Navigator.of(context).maybePop()),
+                ],
               ),
             ),
-          ),
-          Positioned(
-            top: top + 10,
-            left: 12,
-            right: 12,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    height: 46,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xE61B1B1D),
-                      borderRadius: BorderRadius.circular(23),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.image_outlined, size: 18, color: Colors.white70),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(_name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.1)),
-                              if (sizeText.isNotEmpty)
-                                Text(sizeText, style: const TextStyle(color: Colors.white54, fontSize: 10.5, height: 1.3)),
-                            ],
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => Navigator.of(context).maybePop(),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(32, 12, 32, 32),
+                  child: InteractiveViewer(
+                    transformationController: _tc,
+                    minScale: 1,
+                    maxScale: 5,
+                    clipBehavior: Clip.none,
+                    child: Center(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: GestureDetector(
+                          onTap: () {},
+                          child: Hero(
+                            tag: 'img_${widget.url.hashCode}_150',
+                            child: _pic(),
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                _viewerCircle(Icons.copy_rounded, () {
-                  Clipboard.setData(ClipboardData(text: widget.url));
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('已复制图片'), duration: Duration(milliseconds: 900)));
-                }),
-                const SizedBox(width: 8),
-                _viewerCircle(Icons.close, () => Navigator.of(context).maybePop()),
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
