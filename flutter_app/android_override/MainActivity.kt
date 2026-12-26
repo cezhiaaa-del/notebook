@@ -1661,7 +1661,18 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
     private var longFired = false
     private var longRunnable: Runnable? = null
 
-    init { }
+    init {
+        try {
+            val am = ctx.assets
+            for (i in 1..5) {
+                try {
+                    am.open("flutter_assets/assets/www/whale/strip$i.png").use { ins ->
+                        strips.add(android.graphics.BitmapFactory.decodeStream(ins))
+                    }
+                } catch (_: Exception) { strips.add(null) }
+            }
+        } catch (_: Exception) {}
+    }
 
     private fun dp(v: Float): Float = v * resources.displayMetrics.density
 
@@ -1705,106 +1716,64 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
         val up = android.os.SystemClock.uptimeMillis()
         val w = width.toFloat()
         val hgt = height.toFloat()
-        val petSize = Math.min(w, hgt) - dp(18f)
-        val left = (w - petSize) / 2f
-        val top = hgt - petSize - dp(1f)
+        // 原始帧 72×57，必须按原比例画，不能再拉成正方形
+        val petW = Math.min(w - dp(8f), (hgt - dp(20f)) * 72f / 57f)
+        val petH = petW * 57f / 72f
+        val left = (w - petW) / 2f
+        val top = hgt - petH - dp(4f)
         var bob = 0f
         if (!sleep) {
-            val amp = if (focus) dp(1.2f) else dp(2.2f)
+            val amp = if (focus) dp(1.0f) else dp(2.2f)
             bob = Math.sin(up / 900.0).toFloat() * amp
-            if (!focus) bob += Math.sin(up / 310.0).toFloat() * dp(0.5f)
         }
-        val bx = left
-        val by = top + bob
-        val sz = petSize
-        if (sleep) canvas.saveLayerAlpha(0f, 0f, w, hgt, 230)
-        else canvas.save()
+        val doze = actionType == 1 && !focus && !sleep
+        val stripIdx = if (sleep || doze) 2 else 0 // 3=想着（闭眼/星星），1=待机
+        canvas.save()
         if (actionType == 2 && !focus && !sleep) {
             val p = ((now - (actionUntil - 1300L)) / 1300f).coerceIn(0f, 1f)
-            val s = 1f + Math.sin(p * Math.PI).toFloat() * 0.09f
-            canvas.scale(s, 1f / s, bx + sz / 2f, by + sz * 0.6f)
+            val sc = 1f + Math.sin(p * Math.PI).toFloat() * 0.08f
+            canvas.scale(sc, 1f / sc, left + petW / 2f, top + petH / 2f)
         }
-        val bodyPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-        bodyPaint.style = android.graphics.Paint.Style.FILL
-        bodyPaint.shader = android.graphics.LinearGradient(
-            bx + sz * 0.12f, by + sz * 0.28f, bx + sz * 0.82f, by + sz * 0.92f,
-            android.graphics.Color.parseColor("#A8D4F5"), android.graphics.Color.parseColor("#5E93C4"),
-            android.graphics.Shader.TileMode.CLAMP
-        )
-        // 尾巴（先画，压在身体后面）
-        val tail = android.graphics.Path()
-        tail.moveTo(bx + sz * 0.78f, by + sz * 0.60f)
-        tail.quadTo(bx + sz * 0.88f, by + sz * 0.40f, bx + sz * 0.99f, by + sz * 0.30f)
-        tail.quadTo(bx + sz * 0.94f, by + sz * 0.54f, bx + sz * 0.90f, by + sz * 0.64f)
-        tail.quadTo(bx + sz * 0.96f, by + sz * 0.76f, bx + sz * 0.99f, by + sz * 0.88f)
-        tail.quadTo(bx + sz * 0.87f, by + sz * 0.80f, bx + sz * 0.78f, by + sz * 0.66f)
-        tail.close()
-        canvas.drawPath(tail, bodyPaint)
-        // 圆滚滚身体
-        canvas.drawOval(android.graphics.RectF(bx + sz * 0.04f, by + sz * 0.30f, bx + sz * 0.84f, by + sz * 0.92f), bodyPaint)
-        // 肚子
-        val belly = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-        belly.style = android.graphics.Paint.Style.FILL
-        belly.color = android.graphics.Color.parseColor("#F3F8FC")
-        canvas.drawOval(android.graphics.RectF(bx + sz * 0.15f, by + sz * 0.56f, bx + sz * 0.72f, by + sz * 0.88f), belly)
-        // 眼睛（睡觉/打瞌睡时闭眼）
-        val ink = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-        ink.color = android.graphics.Color.parseColor("#33465C")
-        ink.style = android.graphics.Paint.Style.FILL
-        val closed = sleep || (actionType == 1 && !focus)
-        if (closed) {
-            val stroke = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-            stroke.color = android.graphics.Color.parseColor("#33465C")
-            stroke.style = android.graphics.Paint.Style.STROKE
-            stroke.strokeWidth = sz * 0.035f
-            stroke.strokeCap = android.graphics.Paint.Cap.ROUND
-            val eye = android.graphics.Path()
-            eye.moveTo(bx + sz * 0.24f, by + sz * 0.52f)
-            eye.quadTo(bx + sz * 0.30f, by + sz * 0.57f, bx + sz * 0.36f, by + sz * 0.52f)
-            canvas.drawPath(eye, stroke)
-        } else {
-            canvas.drawCircle(bx + sz * 0.30f, by + sz * 0.51f, sz * 0.042f, ink)
-            val hl = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-            hl.color = android.graphics.Color.WHITE
-            canvas.drawCircle(bx + sz * 0.282f, by + sz * 0.485f, sz * 0.016f, hl)
+        if (sleep) canvas.saveLayerAlpha(0f, 0f, w, hgt, 235)
+        val bmp = strips.getOrNull(stripIdx) ?: strips.getOrNull(0)
+        var drew = false
+        if (bmp != null) {
+            val fc = frameCounts[stripIdx]
+            val fw = bmp.width / fc
+            val idx = if (focus) 0 else ((up / 1000f * fpsList[stripIdx]).toInt() % fc)
+            if (sleep) {
+                val idxS = ((up / 1000f * 3f).toInt() % fc)
+                val srcS = android.graphics.Rect(idxS * fw, 0, (idxS + 1) * fw, bmp.height)
+                val dstS = android.graphics.RectF(left, top + bob, left + petW, top + petH + bob)
+                canvas.drawBitmap(bmp, srcS, dstS, paint)
+            } else {
+                val src = android.graphics.Rect(idx * fw, 0, (idx + 1) * fw, bmp.height)
+                val dst = android.graphics.RectF(left, top + bob, left + petW, top + petH + bob)
+                canvas.drawBitmap(bmp, src, dst, paint)
+            }
+            drew = true
         }
-        // 腮红
-        val blush = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-        blush.color = android.graphics.Color.argb(70, 255, 130, 150)
-        canvas.drawOval(android.graphics.RectF(bx + sz * 0.40f, by + sz * 0.60f, bx + sz * 0.53f, by + sz * 0.68f), blush)
-        // 头顶小水珠 / 喷水
-        val drop = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-        drop.color = android.graphics.Color.parseColor("#8FC4EC")
-        val dropBob = if (sleep) 0f else Math.sin(up / 700.0).toFloat() * sz * 0.02f
-        if (!sleep) {
-            canvas.drawCircle(bx + sz * 0.43f, by + sz * 0.18f + dropBob, sz * 0.040f, drop)
-            canvas.drawCircle(bx + sz * 0.54f, by + sz * 0.09f + dropBob, sz * 0.028f, drop)
-            canvas.drawCircle(bx + sz * 0.34f, by + sz * 0.10f + dropBob, sz * 0.020f, drop)
+        if (!drew) {
+            // 兜底：矢量小鲸鱼
+            paint.style = android.graphics.Paint.Style.FILL
+            paint.color = android.graphics.Color.parseColor("#5578F0")
+            canvas.drawOval(android.graphics.RectF(left, top + petH * 0.36f + bob, left + petW * 0.84f, top + petH * 0.88f + bob), paint)
+            paint.color = android.graphics.Color.WHITE
+            canvas.drawOval(android.graphics.RectF(left + petW * 0.16f, top + petH * 0.48f + bob, left + petW * 0.60f, top + petH * 0.78f + bob), paint)
         }
-        // 小肚皮上的弧线（笑）
-        if (!closed) {
-            val smile = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-            smile.color = android.graphics.Color.parseColor("#6C8AA6")
-            smile.style = android.graphics.Paint.Style.STROKE
-            smile.strokeWidth = sz * 0.024f
-            smile.strokeCap = android.graphics.Paint.Cap.ROUND
-            val sm = android.graphics.Path()
-            sm.moveTo(bx + sz * 0.44f, by + sz * 0.60f)
-            sm.quadTo(bx + sz * 0.49f, by + sz * 0.65f, bx + sz * 0.54f, by + sz * 0.60f)
-            canvas.drawPath(sm, smile)
-        }
+        if (sleep) canvas.restore()
         canvas.restore()
         // 睡觉 zzz
         if (sleep) {
             textPaint.textSize = dp(12f)
             val t = (now / 800L) % 3L
-            canvas.drawText("z", w * 0.78f, hgt * 0.30f - t * dp(1.5f), textPaint)
+            canvas.drawText("z", w * 0.80f, hgt * 0.30f - t * dp(1.5f), textPaint)
             textPaint.textSize = dp(8f)
-            canvas.drawText("z", w * 0.88f, hgt * 0.20f - t * dp(1.2f), textPaint)
+            canvas.drawText("z", w * 0.90f, hgt * 0.20f - t * dp(1.2f), textPaint)
         }
-        if (actionType == 1 && !focus && !sleep) {
+        if (doze) {
             textPaint.textSize = dp(9f)
-            canvas.drawText("z", w * 0.78f, hgt * 0.32f, textPaint)
+            canvas.drawText("z", w * 0.82f, hgt * 0.32f, textPaint)
         }
         // 泡泡
         for (b in bubbles) {
