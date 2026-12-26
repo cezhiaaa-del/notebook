@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/services.dart';
 
 /// 桌面小宠物：原生悬浮窗（小鲸鱼）
@@ -68,6 +69,37 @@ class DesktopPet {
     try {
       await _ch.invokeMethod('petSleep', {'sleep': sleep});
     } catch (_) {}
+  }
+
+  static Map<String, dynamic> stats = <String, dynamic>{};
+
+  static Future<void> refreshStats() async {
+    try {
+      final raw = await _ch.invokeMethod<String>('petGetStats');
+      if (raw != null && raw.isNotEmpty) {
+        final m = jsonDecode(raw);
+        if (m is Map) stats = Map<String, dynamic>.from(m);
+      }
+    } catch (_) {}
+  }
+
+  static String promptLine() {
+    if (stats.isEmpty) return '';
+    final d = stats['date']?.toString() ?? '';
+    final now = DateTime.now();
+    final today = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    if (d != today) return '';
+    int n(String k) => int.tryParse((stats[k] ?? 0).toString()) ?? 0;
+    final parts = <String>[];
+    if (n('touch') > 0) parts.add('被摸/点 ${n('touch')} 次');
+    if (n('poke') > 0) parts.add('被戳生气 ${n('poke')} 次');
+    if (n('feed') > 0) parts.add('被喂食 ${n('feed')} 次');
+    if (n('drag') > 0) parts.add('被拖动 ${n('drag')} 次');
+    if (n('dizzy') > 0) parts.add('被甩晕 ${n('dizzy')} 次');
+    if (n('peek') > 0) parts.add('躲边偷看 ${n('peek')} 次');
+    if (n('miss') > 0) parts.add('没人理自己撒娇 ${n('miss')} 次');
+    if (parts.isEmpty) return '';
+    return parts.join('，');
   }
 
   static Future<void> clearDot() async {

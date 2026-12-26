@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'chat_store.dart';
+import 'pet.dart';
 import 'web_tools.dart';
 
 class ChatDelta {
@@ -104,7 +105,7 @@ class ChatApi {
     }
     final historyHits = callMode ? <Map<String, dynamic>>[] : searchHistory(history, lastUser, currentIndex: currentIdx);
     final pickedMemories = <Map<String, dynamic>>[];
-    final sys = buildSystem(
+    var sys = buildSystem(
       settings,
       memories: memories,
       userText: lastUser,
@@ -114,6 +115,10 @@ class ChatApi {
       pickedMemoriesOut: pickedMemories,
       envInfo: envInfo,
     ).trim();
+    final petLine = DesktopPet.promptLine();
+    if (petLine.isNotEmpty) {
+      sys = '$sys\n\n【今天桌面小鲸鱼的真实互动记录】\n$petLine。\n以上是系统记录的真实次数。你可以偶尔在合适的时候自然提一句（不要每次聊天都提，不要硬转话题），只能按记录说；记录里没有的互动绝不许编。';
+    }
     if (sys.isNotEmpty) msgs.add({'role': 'system', 'content': sys});
     final start = history.length > 30 ? history.length - 30 : 0;
     for (var i = start; i < history.length; i++) {
@@ -480,6 +485,7 @@ class ChatApi {
   }) async {
     final key = (settings['apiKey'] ?? '').toString().trim();
     if (key.isEmpty) throw StateError('还没有填 API Key，请先到旧页面设置里填好。');
+    await DesktopPet.refreshStats();
     var base = (settings['baseUrl'] ?? 'https://api.deepseek.com/v1').toString().trim();
     while (base.endsWith('/')) {
       base = base.substring(0, base.length - 1);
