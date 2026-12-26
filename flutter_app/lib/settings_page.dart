@@ -349,7 +349,10 @@ class _ModelSettingsState extends State<_ModelSettings> {
     super.initState();
     final s = widget.store.settings;
     _base = TextEditingController(text: (s['baseUrl'] ?? 'https://api.deepseek.com/v1').toString());
-    _model = TextEditingController(text: (s['model'] ?? 'deepseek-v4-pro').toString());
+    final rawModel = (s['model'] ?? 'deepseek-v4-pro').toString();
+    final fixedModel = rawModel == 'deepseek-v4.1-flash' ? 'deepseek-flash' : (rawModel == 'deepseek-v4.1-pro' ? 'deepseek-v4-pro' : rawModel);
+    if (fixedModel != rawModel) s['model'] = fixedModel;
+    _model = TextEditingController(text: fixedModel);
     _key = TextEditingController(text: (s['apiKey'] ?? '').toString());
     _webKey = TextEditingController(text: (s['webSearchKey'] ?? '').toString());
     _webSearch = s['webSearch'] != false;
@@ -371,7 +374,10 @@ class _ModelSettingsState extends State<_ModelSettings> {
   Future<void> _save() async {
     final s = widget.store.settings;
     s['baseUrl'] = _base.text.trim();
-    s['model'] = _model.text.trim().isEmpty ? 'deepseek-v4-pro' : _model.text.trim();
+    var mm = _model.text.trim();
+    if (mm == 'deepseek-v4.1-flash') mm = 'deepseek-flash';
+    if (mm == 'deepseek-v4.1-pro') mm = 'deepseek-v4-pro';
+    s['model'] = mm.isEmpty ? 'deepseek-v4-pro' : mm;
     s['apiKey'] = _key.text.trim();
     s['webSearch'] = _webSearch;
     s['webSearchKey'] = _webKey.text.trim();

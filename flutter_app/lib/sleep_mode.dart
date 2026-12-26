@@ -112,7 +112,7 @@ class SleepMode {
         req.headers.contentType = ContentType.json;
         req.headers.set('Authorization', 'Bearer $key');
         req.write(jsonEncode(<String, dynamic>{
-          'model': (s['model'] ?? 'deepseek-v4-pro').toString(),
+          'model': ((s['model'] ?? '').toString() == 'deepseek-v4.1-flash' ? 'deepseek-flash' : ((s['model'] ?? '').toString() == 'deepseek-v4.1-pro' ? 'deepseek-v4-pro' : (s['model'] ?? 'deepseek-v4-pro').toString())),
           'stream': false,
           'temperature': 0.5,
           'messages': [

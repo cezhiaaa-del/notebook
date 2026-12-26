@@ -17,6 +17,15 @@ class ChatDelta {
 }
 
 class ChatApi {
+  static String normalizeModel(dynamic raw) {
+    final m = (raw ?? '').toString().trim();
+    if (m.isEmpty) return 'deepseek-v4-pro';
+    final low = m.toLowerCase();
+    if (low == 'deepseek-v4.1-flash' || low == 'deepseek-chat' || low == 'deepseek-v3' || low == 'deepseek-v3.1') return 'deepseek-flash';
+    if (low == 'deepseek-v4.1-pro' || low == 'deepseek-reasoner') return 'deepseek-v4-pro';
+    return m;
+  }
+
   static String buildSystem(Map<String, dynamic> s, {List<Map<String, dynamic>> memories = const [], String userText = '', String lastSticker = '', bool callMode = false, List<Map<String, dynamic>> historyHits = const [], List<Map<String, dynamic>>? pickedMemoriesOut, String envInfo = ''}) {
     final me = (s['nameMe'] ?? '').toString().trim().isEmpty ? '你' : s['nameMe'].toString().trim();
     final he = (s['nameHe'] ?? '').toString().trim().isEmpty ? '助手' : s['nameHe'].toString().trim();
@@ -513,7 +522,7 @@ class ChatApi {
       for (var round = 0; round < 10; round++) {
         final allowTools = webOn && usedTools < 5;
         final body = <String, dynamic>{
-          'model': (settings['model'] ?? 'deepseek-v4-pro').toString(),
+          'model': normalizeModel(settings['model']),
           'messages': msgs,
           'stream': true,
           'stream_options': {'include_usage': true},
@@ -768,9 +777,9 @@ class ChatApi {
     final sys = sysParts.join('\n');
     final prompt = '新对话（${(lines.length / 2).floor()} 轮）：\n${lines.join('\n')}';
     final body = <String, dynamic>{
-      'model': ((settings['memoryModel'] ?? '').toString().trim().isEmpty
-          ? (settings['model'] ?? 'deepseek-v4-pro').toString()
-          : settings['memoryModel'].toString().trim()),
+      'model': normalizeModel((settings['memoryModel'] ?? '').toString().trim().isEmpty
+          ? settings['model']
+          : settings['memoryModel']),
       'messages': [
         {'role': 'system', 'content': sys},
         {'role': 'user', 'content': prompt},
