@@ -1660,7 +1660,7 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
     private var actionUntil = 0L
     private var nextActionAt = System.currentTimeMillis() + 5000L
     private var nextBubbleAt = System.currentTimeMillis() + 2500L
-    private var tapBurstUntil = 0L
+    var tapBurstUntil = 0L
     private var downX = 0f
     private var downY = 0f
     private var lastX = 0f
@@ -1851,7 +1851,7 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
             val age = (now - b[3].toLong()) / 2300f
             if (age < 0f || age > 1f) continue
             val alpha = ((1f - age) * 200).toInt().coerceIn(0, 255)
-            val bx = b[0] + Math.sin((age * 6f + b[1]) / 12f).toFloat() * dp(2.2f)
+            val bx = b[0] + Math.sin(((age * 6f + b[1]) / 12f).toDouble()).toFloat() * dp(2.2f)
             val by = b[1] - age * dp(18f)
             paint.style = android.graphics.Paint.Style.STROKE
             paint.strokeWidth = dp(1.5f)
