@@ -677,12 +677,13 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           'tags': it['tags'] ?? <String>[],
           'evidence': (it['evidence'] ?? '').toString(),
           'date': (it['date'] ?? '').toString(),
+          'created': now,
         };
-        if (MemoryRepo.mergeInto(_store.memories, incoming) != null) {
+        if (MemoryRepo.mergeInto(_store.memories, incoming, sameDayOnly: true) != null) {
           changed = true;
           continue;
         }
-        if (MemoryRepo.mergeInto(_store.pendingMem, incoming) != null) {
+        if (MemoryRepo.mergeInto(_store.pendingMem, incoming, sameDayOnly: true) != null) {
           changed = true;
           continue;
         }

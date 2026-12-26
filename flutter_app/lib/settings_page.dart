@@ -679,7 +679,7 @@ class _MemorySettingsState extends State<_MemorySettings> {
   Future<void> _acceptPending(int i) async {
     final it = widget.store.pendingMem[i];
     final now = DateTime.now().millisecondsSinceEpoch;
-    final merged = MemoryRepo.mergeInto(widget.store.memories, it);
+    final merged = MemoryRepo.mergeInto(widget.store.memories, it, sameDayOnly: true);
     if (merged == null) {
       widget.store.memories.add({
         'id': 'mn${now.toRadixString(36)}',

@@ -144,8 +144,19 @@ class MemoryRepo {
     List<Map<String, dynamic>> list,
     Map<String, dynamic> incoming, {
     double th = 0.6,
-    bool sameDayOnly = false,
+    bool sameDayOnly = true,
   }) {
+    String dayOf(Map<String, dynamic> m) {
+      final d = (m['date'] ?? '').toString().trim();
+      if (d.isNotEmpty) return d;
+      final ts = m['created'];
+      if (ts is num && ts > 0) {
+        final t = DateTime.fromMillisecondsSinceEpoch(ts.toInt());
+        return '${t.year.toString().padLeft(4, '0')}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+      }
+      final n = DateTime.now();
+      return '${n.year.toString().padLeft(4, '0')}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
+    }
     final owner = (incoming['owner'] ?? 'user').toString();
     final text = '${incoming['title'] ?? ''}${incoming['body'] ?? ''}';
     Map<String, dynamic>? hit;
@@ -153,11 +164,7 @@ class MemoryRepo {
     for (final m in list) {
       if ((m['owner'] ?? 'user').toString() != owner) continue;
       if (m['source'] == 'daily' || m['kind'] == 'daily') continue;
-      if (sameDayOnly) {
-        final d1 = (m['date'] ?? '').toString();
-        final d2 = (incoming['date'] ?? '').toString();
-        if (d1.isNotEmpty && d2.isNotEmpty && d1 != d2) continue;
-      }
+      if (sameDayOnly && dayOf(m) != dayOf(incoming)) continue;
       final r = sim('${m['title'] ?? ''}${m['body'] ?? ''}', text);
       if (r >= th && r > best) {
         best = r;
