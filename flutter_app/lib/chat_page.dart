@@ -30,6 +30,7 @@ import 'whale.dart';
 import 'html_preview.dart';
 import 'old_pages_page.dart';
 import 'music_page.dart';
+import 'sleep_mode.dart';
 import 'vision.dart';
 import 'asr.dart';
 import 'settings_page.dart';
@@ -87,6 +88,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     _proactiveTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       unawaited(_checkProactive());
       unawaited(_checkDaily());
+      unawaited(_checkSleep());
     });
   }
 
@@ -928,6 +930,26 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     }
   }
 
+  bool _sleepOpen = false;
+  Future<void> _openSleep() async {
+    if (_sleepOpen) return;
+    _sleepOpen = true;
+    try {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => SleepModePage(store: _store),
+      ));
+    } finally {
+      _sleepOpen = false;
+    }
+  }
+  Future<void> _checkSleep() async {
+    if (_sleepOpen || _loading) return;
+    try {
+      if (await SleepMode.shouldAutoEnter(_store)) {
+        if (mounted) await _openSleep();
+      }
+    } catch (_) {}
+  }
   void _openMusic() {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => MusicPage(
@@ -1141,6 +1163,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         actions: [
           _topAction(Icons.phone_in_talk_outlined, '语音通话', _loading ? null : _openCall, theme),
           _topAction(Icons.favorite_border_rounded, '记忆库', _loading ? null : _openMemory, theme),
+          _topAction(Icons.nightlight_round, '睡前模式', _loading ? null : _openSleep, theme),
           _topAction(Icons.music_note_rounded, '音乐', _loading ? null : _openMusic, theme),
           _topAction(Icons.search_rounded, '搜索聊天记录', _loading ? null : _openSearch, theme),
           _topAction(Icons.settings_outlined, '设置', _loading ? null : _openSettings, theme),
