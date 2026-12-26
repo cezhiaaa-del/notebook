@@ -80,23 +80,62 @@ class FocusMode {
     unawaited(scheduleNativeAlarm(c['endAt'] as int));
   }
 
+  static bool _stopping = false;
+  static bool _msgPending = false;
+
+  /// 立刻结束：只做本地收尾（清状态/取消通知/清状态卡/恢复主动消息），不等模型
+  static Future<Map<String, dynamic>?> stopNow(ChatStore store, {bool completed = false}) async {
+    if (_stopping) return null;
+    _stopping = true;
+    try {
+      final c = cfgOf(store.settings);
+      if ((c['state'] ?? 'idle') == 'idle') return null;
+      final planned = int.tryParse((c['minutes'] ?? 25).toString()) ?? 25;
+      final startedAt = int.tryParse((c['startedAt'] ?? 0).toString()) ?? 0;
+      final elapsedMin = startedAt > 0 ? ((DateTime.now().millisecondsSinceEpoch - startedAt) / 60000).clamp(0, 10000).round() : planned;
+      c['state'] = 'idle';
+      c['endAt'] = 0;
+      c['remainMs'] = 0;
+      c['startedAt'] = 0;
+      await _save(store, c);
+      await cancelNativeAlarm();
+      await WidgetCard.clearFocus();
+      unawaited(restoreNativeProactive(store));
+      return {'elapsed': elapsedMin, 'planned': planned, 'completed': completed};
+    } finally {
+      _stopping = false;
+    }
+  }
+
+  /// 后台生成鼓励消息并写入聊天；失败也不阻塞界面
+  static Future<void> generateAfterMessage(ChatStore store, Map<String, dynamic> info) async {
+    if (_msgPending) return;
+    _msgPending = true;
+    try {
+      final elapsed = int.tryParse((info['elapsed'] ?? 0).toString()) ?? 0;
+      final planned = int.tryParse((info['planned'] ?? 25).toString()) ?? 25;
+      final completed = info['completed'] == true;
+      String text;
+      try {
+        text = await _afterMessage(store, elapsed, planned, completed);
+      } catch (_) {
+        text = completed ? '专注了$planned分钟，做得怎么样？辛苦了，先喝口水歇一会儿。' : '专注了$elapsed分钟，做得怎么样？先歇一会儿吧。';
+      }
+      final now = DateTime.now().millisecondsSinceEpoch;
+      store.history.add(<String, dynamic>{'role': 'assistant', 'content': text, 't': now, 'focusDone': true});
+      await store.saveHistory();
+    } catch (_) {
+      // 静默失败，不卡任何界面
+    } finally {
+      _msgPending = false;
+    }
+  }
+
+  /// 兼容旧调用：立即结束并等待后台消息（仅用于确实需要文本的场景）
   static Future<String> finish(ChatStore store, {bool completed = false}) async {
-    final c = cfgOf(store.settings);
-    final planned = int.tryParse((c['minutes'] ?? 25).toString()) ?? 25;
-    final startedAt = int.tryParse((c['startedAt'] ?? 0).toString()) ?? 0;
-    final elapsedMin = startedAt > 0 ? ((DateTime.now().millisecondsSinceEpoch - startedAt) / 60000).clamp(0, 10000).round() : planned;
-    c['state'] = 'idle';
-    c['endAt'] = 0;
-    c['remainMs'] = 0;
-    c['startedAt'] = 0;
-    await _save(store, c);
-    unawaited(cancelNativeAlarm());
-    await WidgetCard.clearFocus();
-    final text = await _afterMessage(store, elapsedMin, planned, completed);
-    final now = DateTime.now().millisecondsSinceEpoch;
-    store.history.add(<String, dynamic>{'role': 'assistant', 'content': text, 't': now, 'focusDone': true});
-    await store.saveHistory();
-    return text;
+    final info = await stopNow(store, completed: completed);
+    if (info != null) await generateAfterMessage(store, info);
+    return '';
   }
 
   static Future<String> _afterMessage(ChatStore store, int elapsed, int planned, bool completed) async {
@@ -273,12 +312,13 @@ class _FocusModePageState extends State<FocusModePage> {
     if (_finishing) return;
     _finishing = true;
     try {
-      final msg = await FocusMode.finish(widget.store, completed: completed);
-      await FocusMode.restoreNativeProactive(widget.store);
-      widget.onFinished?.call();
-      if (mounted) {
-        setState(() {});
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      final info = await FocusMode.stopNow(widget.store, completed: completed);
+      if (mounted) setState(() {});
+      if (info != null) {
+        unawaited(FocusMode.generateAfterMessage(widget.store, info).then((_) {
+          widget.onFinished?.call();
+          if (mounted) setState(() {});
+        }));
       }
     } finally {
       _finishing = false;

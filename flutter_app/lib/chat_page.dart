@@ -956,9 +956,13 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     if (_loading) return;
     final c = FocusMode.cfgOf(_store.settings);
     if ((c['state'] ?? '') == 'running' && FocusMode.remainMsOf(_store.settings) <= 0) {
-      await FocusMode.finish(_store, completed: true);
-      await FocusMode.restoreNativeProactive(_store);
+      final info = await FocusMode.stopNow(_store, completed: true);
       if (mounted) setState(() {});
+      if (info != null) {
+        unawaited(FocusMode.generateAfterMessage(_store, info).then((_) {
+          if (mounted) setState(() {});
+        }));
+      }
     }
   }
   Future<void> _checkSleep() async {
