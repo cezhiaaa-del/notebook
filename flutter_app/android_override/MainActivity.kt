@@ -1620,7 +1620,12 @@ object PetOverlay {
     }
 
     fun onTap() {
-        view?.let { it.spawnBubbles(5); it.dot = false; it.invalidate() }
+        view?.let {
+            it.spawnBubbles(7)
+            it.tapBurstUntil = System.currentTimeMillis() + 650L
+            it.dot = false
+            it.invalidate()
+        }
     }
 
     fun onLongPress() {
@@ -1653,7 +1658,9 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
     }
     private var actionType = 0 // 0 idle, 1 doze, 2 stretch
     private var actionUntil = 0L
-    private var nextActionAt = System.currentTimeMillis() + 6000L
+    private var nextActionAt = System.currentTimeMillis() + 5000L
+    private var nextBubbleAt = System.currentTimeMillis() + 2500L
+    private var tapBurstUntil = 0L
     private var downX = 0f
     private var downY = 0f
     private var lastX = 0f
@@ -1692,35 +1699,59 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
 
     fun tick() {
         val now = System.currentTimeMillis()
-        val up = android.os.SystemClock.uptimeMillis()
         if (!sleep && !focus && now >= nextActionAt) {
             val pick = (Math.random() * 3).toInt()
             actionType = pick + 1
-            actionUntil = now + when (actionType) { 1 -> 3000L; 2 -> 1300L; else -> 1800L }
-            if (actionType == 3) spawnBubbles(2)
-            nextActionAt = now + 9000L + (Math.random() * 9000).toLong()
+            actionUntil = now + when (actionType) { 1 -> 2800L; 2 -> 1300L; else -> 1800L }
+            if (actionType == 3) spawnBubbles(7)
+            nextActionAt = now + 6500L + (Math.random() * 6500).toLong()
+        }
+        if (!sleep && !focus && actionType == 0 && now >= nextBubbleAt) {
+            spawnBubbles(1)
+            nextBubbleAt = now + 3200L + (Math.random() * 3200).toLong()
+        }
+        if (sleep && now >= nextBubbleAt) {
+            nextBubbleAt = now + 2600L + (Math.random() * 1600).toLong()
         }
         if (actionType != 0 && now >= actionUntil) actionType = 0
-        // 清理过期泡泡
         val it = bubbles.iterator()
         while (it.hasNext()) {
             val b = it.next()
-            if (now - b[3].toLong() > 1600L) it.remove()
+            if (now - b[3].toLong() > 2300L) it.remove()
         }
         invalidate()
     }
 
     fun spawnBubbles(n: Int) {
         val now = System.currentTimeMillis().toFloat()
+        val w = width.toFloat()
+        val hgt = height.toFloat()
+        if (w <= 0f || hgt <= 0f) return
+        val cx = w * 0.50f
+        val cy = hgt * 0.20f
         for (i in 0 until n) {
             bubbles.add(floatArrayOf(
-                dp((8f + Math.random() * 20.0).toFloat()),
-                dp((10f + Math.random() * 6.0).toFloat()),
-                dp((1.8f + Math.random() * 2.8).toFloat()),
-                now - i * 80f
+                cx + ((Math.random() - 0.5) * 44f * resources.displayMetrics.density).toFloat(),
+                cy + ((Math.random() - 0.5) * 12f * resources.displayMetrics.density).toFloat(),
+                dp((2.6f + Math.random() * 3.4).toFloat()),
+                now - i * 70f
             ))
         }
         invalidate()
+    }
+
+    private fun sparkle(canvas: Canvas, sx: Float, sy: Float, rad: Float, alpha: Int, r: Int, g: Int, b: Int) {
+        paint.style = android.graphics.Paint.Style.FILL
+        paint.color = android.graphics.Color.argb(alpha, r, g, b)
+        val path = android.graphics.Path()
+        path.moveTo(sx, sy - rad)
+        path.quadTo(sx + rad * 0.18f, sy - rad * 0.18f, sx + rad, sy)
+        path.quadTo(sx + rad * 0.18f, sy + rad * 0.18f, sx, sy + rad)
+        path.quadTo(sx - rad * 0.18f, sy + rad * 0.18f, sx - rad, sy)
+        path.quadTo(sx - rad * 0.18f, sy - rad * 0.18f, sx, sy - rad)
+        path.close()
+        canvas.drawPath(path, paint)
+        paint.style = android.graphics.Paint.Style.FILL
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -1770,26 +1801,65 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
             canvas.drawOval(android.graphics.RectF(-half * 0.55f, -half * 0.32f, half * 0.1f, half * 0.42f), paint)
         }
         canvas.restore()
+        // 睡前模式：星星 + zzz
         if (sleep) {
-            textPaint.textSize = dp(13f)
+            val ph = (android.os.SystemClock.uptimeMillis() % 2400L) / 2400f
+            sparkle(canvas, w * 0.78f, hgt * 0.22f, dp(5.5f), (140 + 110 * Math.abs(Math.sin(ph * Math.PI * 4f))).toInt(), 255, 212, 92)
+            sparkle(canvas, w * 0.90f, hgt * 0.33f, dp(3.8f), (120 + 110 * Math.abs(Math.sin(ph * Math.PI * 4f + 1.3f))).toInt(), 255, 212, 92)
+            sparkle(canvas, w * 0.68f, hgt * 0.12f, dp(3.0f), (110 + 100 * Math.abs(Math.sin(ph * Math.PI * 4f + 2.4f))).toInt(), 255, 228, 140)
+            textPaint.color = android.graphics.Color.parseColor("#7788A8")
+            textPaint.textSize = dp(14f)
             val t = (now / 800L) % 3L
-            canvas.drawText("z", w * 0.80f, hgt * 0.30f - t * dp(1.5f), textPaint)
-            textPaint.textSize = dp(8f)
-            canvas.drawText("z", w * 0.90f, hgt * 0.20f - t * dp(1.2f), textPaint)
-        }
-        if (doze) {
+            canvas.drawText("z", w * 0.82f, hgt * 0.42f - t * dp(2.0f), textPaint)
             textPaint.textSize = dp(9f)
-            canvas.drawText("z", w * 0.84f, hgt * 0.30f, textPaint)
+            canvas.drawText("z", w * 0.90f, hgt * 0.31f - t * dp(1.6f), textPaint)
         }
-        for (b in bubbles) {
-            val age = (now - b[3].toLong()) / 1600f
-            if (age < 0f || age > 1f) continue
-            val alpha = ((1f - age) * 170).toInt().coerceIn(0, 255)
+        // 打瞌睡：小 z + 打转的小星星
+        if (doze) {
+            val ph = (android.os.SystemClock.uptimeMillis() % 1800L) / 1800f
+            sparkle(canvas, w * 0.76f, hgt * 0.26f, dp(4.0f), (150 + 90 * Math.abs(Math.sin(ph * Math.PI * 3f))).toInt(), 255, 212, 92)
+            sparkle(canvas, w * 0.88f, hgt * 0.18f, dp(2.8f), (110 + 90 * Math.abs(Math.sin(ph * Math.PI * 3f + 1.7f))).toInt(), 255, 228, 140)
+            textPaint.color = android.graphics.Color.parseColor("#7788A8")
+            textPaint.textSize = dp(11f)
+            canvas.drawText("z", w * 0.82f, hgt * 0.36f - ph * dp(3f), textPaint)
+        }
+        // 伸懒腰：两侧小弧线特效
+        if (actionType == 2 && !focus && !sleep) {
+            val p2 = ((now - (actionUntil - 1300L)) / 1300f).coerceIn(0f, 1f)
+            val al = (Math.sin(p2 * Math.PI) * 170).toInt().coerceIn(0, 255)
             paint.style = android.graphics.Paint.Style.STROKE
-            paint.strokeWidth = dp(1.3f)
-            paint.color = android.graphics.Color.argb(alpha, 140, 190, 230)
-            canvas.drawCircle(b[0] + Math.sin((age * 6f + b[1]).toDouble()).toFloat() * dp(2f), b[1] - age * dp(16f), b[2], paint)
+            paint.strokeWidth = dp(1.6f)
+            paint.strokeCap = android.graphics.Paint.Cap.ROUND
+            paint.color = android.graphics.Color.argb(al, 120, 180, 235)
+            val rr = side * 0.43f
+            canvas.drawArc(android.graphics.RectF(cx - rr, cy - rr, cx + rr, cy + rr), 150f, 45f, false, paint)
+            canvas.drawArc(android.graphics.RectF(cx - rr, cy - rr, cx + rr, cy + rr), -15f, 45f, false, paint)
             paint.style = android.graphics.Paint.Style.FILL
+        }
+        // 点一下：小星星迸出来
+        if (now < tapBurstUntil) {
+            val p3 = (1f - (tapBurstUntil - now) / 650f).coerceIn(0f, 1f)
+            val al = ((1f - p3) * 220).toInt().coerceIn(0, 255)
+            val rr = dp(12f) + p3 * dp(20f)
+            for (k in 0 until 6) {
+                val ang = Math.toRadians((k * 60 + p3 * 30).toDouble())
+                sparkle(canvas, (cx + Math.cos(ang) * rr).toFloat(), (hgt * 0.22f + Math.sin(ang) * rr * 0.55).toFloat(), dp(3.2f), al, 255, 214, 110)
+            }
+        }
+        // 泡泡：从鲸鱼头顶往上飘
+        for (b in bubbles) {
+            val age = (now - b[3].toLong()) / 2300f
+            if (age < 0f || age > 1f) continue
+            val alpha = ((1f - age) * 200).toInt().coerceIn(0, 255)
+            val bx = b[0] + Math.sin((age * 6f + b[1]) / 12f).toFloat() * dp(2.2f)
+            val by = b[1] - age * dp(18f)
+            paint.style = android.graphics.Paint.Style.STROKE
+            paint.strokeWidth = dp(1.5f)
+            paint.color = android.graphics.Color.argb(alpha, 115, 180, 235)
+            canvas.drawCircle(bx, by, b[2], paint)
+            paint.style = android.graphics.Paint.Style.FILL
+            paint.color = android.graphics.Color.argb((alpha * 0.85f).toInt(), 235, 248, 255)
+            canvas.drawCircle(bx - b[2] * 0.34f, by - b[2] * 0.34f, b[2] * 0.28f, paint)
         }
         if (dot) {
             paint.style = android.graphics.Paint.Style.FILL
