@@ -1447,7 +1447,7 @@ object PetOverlay {
         val rec = object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
                 when (i.action) {
-                    Intent.ACTION_SCREEN_OFF -> { screenOn = false; stopTick(); view?.screenOn = false; view?.invalidate() }
+                    Intent.ACTION_SCREEN_OFF -> { screenOn = false; stopTick(); view?.screenOn = false; view?.invalidate(); dismissSnack(); hideBubble(); peekBusy = false }
                     Intent.ACTION_SCREEN_ON -> { screenOn = true; view?.screenOn = true; startTick() }
                     Intent.ACTION_USER_PRESENT -> { screenOn = true; view?.screenOn = true; startTick() }
                 }
@@ -1487,12 +1487,19 @@ object PetOverlay {
         sleep = sleepOn
         sizeDp = size.coerceIn(40, 120)
         view?.apply { focus = focusOn; sleep = sleepOn }
+        try {
+            val pm = app?.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+            val inter = pm?.isInteractive ?: true
+            if (inter && !screenOn) screenOn = true
+            view?.screenOn = screenOn
+        } catch (_: Exception) {}
         if (!on) {
             hide()
             return
         }
         if (!hasPermission(ctx)) return
         if (view == null) show(ctx) else updateSize()
+        if (view != null && screenOn) startTick()
     }
 
     fun setFocus(v: Boolean) { focus = v; view?.focus = v; view?.invalidate() }
@@ -1805,6 +1812,7 @@ object PetOverlay {
 
     fun onDragStart() {
         lastInteract = System.currentTimeMillis()
+        peekBusy = false
         hideBubble()
         dismissSnack()
     }
@@ -1825,7 +1833,7 @@ object PetOverlay {
             say("flop")
         }
         snapToEdge()
-        h.postDelayed({ maybePeek(true) }, 6500L)
+        peekBusy = false
     }
 
     fun onFeed(name: String) {
@@ -1864,9 +1872,9 @@ object PetOverlay {
         v.react("peek", 3000L)
         val left = p.x + p.width / 2 < sw / 2
         val home = if (left) 0 else sw - p.width
-        val hideX = if (left) -(p.width * 46 / 100) else sw - p.width + (p.width * 46 / 100)
+        val hideX = if (left) -(p.width * 32 / 100) else sw - p.width + (p.width * 32 / 100)
         val anim = android.animation.ValueAnimator.ofInt(home, hideX)
-        anim.duration = 380
+        anim.duration = 300
         anim.addUpdateListener {
             p.x = (it.animatedValue as Int)
             try { wmm.updateViewLayout(v, p) } catch (_: Exception) {}
@@ -1881,7 +1889,7 @@ object PetOverlay {
             }
             back.start()
             h.postDelayed({ peekBusy = false; savePos() }, 420L)
-        }, 1900L)
+        }, 1600L)
     }
 
     private fun clingy() {
@@ -1902,7 +1910,7 @@ object PetOverlay {
         if (!peekBusy && now - lastInteract > 35000L) {
             lastInteract = now
             clingy()
-        } else if (!peekBusy && now - lastPeekAt > 48000L && now - lastInteract > 15000L) {
+        } else if (!peekBusy && now - lastPeekAt > 90000L && now - lastInteract > 22000L && Math.random() < 0.35) {
             maybePeek(false)
         }
     }
