@@ -1640,6 +1640,7 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
     var screenOn = true
     var dot = false
     private val strips = ArrayList<android.graphics.Bitmap?>()
+    private var hd: android.graphics.Bitmap? = null
     private val frameCounts = intArrayOf(6, 6, 6, 4, 6)
     private val fpsList = intArrayOf(5, 6, 3, 6, 8)
     private val bubbles = ArrayList<FloatArray>() // x,y,r,startMs
@@ -1662,6 +1663,19 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
     private var longRunnable: Runnable? = null
 
     init {
+        try {
+            val op = android.graphics.BitmapFactory.Options()
+            op.inScaled = false
+            op.inDensity = 0
+            op.inTargetDensity = 0
+            ctx.assets.open("flutter_assets/assets/www/whale/whale_hd.png").use { ins ->
+                hd = android.graphics.BitmapFactory.decodeStream(ins, null, op)
+            }
+            hd?.setDensity(android.graphics.Bitmap.DENSITY_NONE)
+        } catch (_: Exception) {}
+        paint.isFilterBitmap = true
+        paint.isAntiAlias = true
+        paint.dither = true
         try {
             val am = ctx.assets
             for (i in 1..5) {
@@ -1716,56 +1730,48 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
         val up = android.os.SystemClock.uptimeMillis()
         val w = width.toFloat()
         val hgt = height.toFloat()
-        // 原始帧 72×57，必须按原比例画，不能再拉成正方形
-        val petW = Math.min(w - dp(8f), (hgt - dp(20f)) * 72f / 57f)
-        val petH = petW * 57f / 72f
-        val left = (w - petW) / 2f
-        val top = hgt - petH - dp(4f)
-        var bob = 0f
-        if (!sleep) {
-            val amp = if (focus) dp(1.0f) else dp(2.2f)
-            bob = Math.sin(up / 900.0).toFloat() * amp
-        }
         val doze = actionType == 1 && !focus && !sleep
-        val stripIdx = if (sleep || doze) 2 else 0 // 3=想着（闭眼/星星），1=待机
-        canvas.save()
+        val side = Math.min(w - dp(2f), (hgt - dp(2f)) * 1024f / 744f)
+        val cx = w / 2f
+        val cy = hgt / 2f
+        var bob = 0f
+        if (!sleep) bob = Math.sin(up / 900.0).toFloat() * (if (focus) dp(1.0f) else dp(2.2f))
+        var rot = 0f
+        if (!focus && !sleep) rot = Math.sin(up / 1300.0).toFloat() * 1.6f
+        if (doze) rot += Math.sin(up / 260.0).toFloat() * 2.6f
+        var sx = 1f
+        var sy = 1f
+        if (sleep) { sx = 0.96f; sy = 0.96f; rot = 1.8f }
+        else if (doze) { sx = 0.975f; sy = 0.975f }
         if (actionType == 2 && !focus && !sleep) {
             val p = ((now - (actionUntil - 1300L)) / 1300f).coerceIn(0f, 1f)
-            val sc = 1f + Math.sin(p * Math.PI).toFloat() * 0.08f
-            canvas.scale(sc, 1f / sc, left + petW / 2f, top + petH / 2f)
+            val sc = Math.sin(p * Math.PI).toFloat()
+            sx = 1f + sc * 0.07f
+            sy = 1f / sx
         }
-        if (sleep) canvas.saveLayerAlpha(0f, 0f, w, hgt, 235)
-        val bmp = strips.getOrNull(stripIdx) ?: strips.getOrNull(0)
+        if (sleep) canvas.saveLayerAlpha(0f, 0f, w, hgt, 235) else canvas.save()
+        canvas.translate(cx, cy + bob)
+        canvas.rotate(rot)
+        canvas.scale(sx, sy)
+        val bmp = hd
         var drew = false
         if (bmp != null) {
-            val fc = frameCounts[stripIdx]
-            val fw = bmp.width / fc
-            val idx = if (focus) 0 else ((up / 1000f * fpsList[stripIdx]).toInt() % fc)
-            if (sleep) {
-                val idxS = ((up / 1000f * 3f).toInt() % fc)
-                val srcS = android.graphics.Rect(idxS * fw, 0, (idxS + 1) * fw, bmp.height)
-                val dstS = android.graphics.RectF(left, top + bob, left + petW, top + petH + bob)
-                canvas.drawBitmap(bmp, srcS, dstS, paint)
-            } else {
-                val src = android.graphics.Rect(idx * fw, 0, (idx + 1) * fw, bmp.height)
-                val dst = android.graphics.RectF(left, top + bob, left + petW, top + petH + bob)
-                canvas.drawBitmap(bmp, src, dst, paint)
-            }
+            val half = side / 2f
+            val dst = android.graphics.RectF(-half, -half, half, half)
+            canvas.drawBitmap(bmp, null, dst, paint)
             drew = true
         }
         if (!drew) {
-            // 兜底：矢量小鲸鱼
+            val half = side * 0.34f
             paint.style = android.graphics.Paint.Style.FILL
             paint.color = android.graphics.Color.parseColor("#5578F0")
-            canvas.drawOval(android.graphics.RectF(left, top + petH * 0.36f + bob, left + petW * 0.84f, top + petH * 0.88f + bob), paint)
+            canvas.drawOval(android.graphics.RectF(-half, -half * 0.75f, half, half * 0.75f), paint)
             paint.color = android.graphics.Color.WHITE
-            canvas.drawOval(android.graphics.RectF(left + petW * 0.16f, top + petH * 0.48f + bob, left + petW * 0.60f, top + petH * 0.78f + bob), paint)
+            canvas.drawOval(android.graphics.RectF(-half * 0.55f, -half * 0.32f, half * 0.1f, half * 0.42f), paint)
         }
-        if (sleep) canvas.restore()
         canvas.restore()
-        // 睡觉 zzz
         if (sleep) {
-            textPaint.textSize = dp(12f)
+            textPaint.textSize = dp(13f)
             val t = (now / 800L) % 3L
             canvas.drawText("z", w * 0.80f, hgt * 0.30f - t * dp(1.5f), textPaint)
             textPaint.textSize = dp(8f)
@@ -1773,9 +1779,8 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
         }
         if (doze) {
             textPaint.textSize = dp(9f)
-            canvas.drawText("z", w * 0.82f, hgt * 0.32f, textPaint)
+            canvas.drawText("z", w * 0.84f, hgt * 0.30f, textPaint)
         }
-        // 泡泡
         for (b in bubbles) {
             val age = (now - b[3].toLong()) / 1600f
             if (age < 0f || age > 1f) continue
@@ -1786,7 +1791,6 @@ class PetView(ctx: Context, private val ctl: PetOverlay) : View(ctx) {
             canvas.drawCircle(b[0] + Math.sin((age * 6f + b[1]).toDouble()).toFloat() * dp(2f), b[1] - age * dp(16f), b[2], paint)
             paint.style = android.graphics.Paint.Style.FILL
         }
-        // 新消息小点
         if (dot) {
             paint.style = android.graphics.Paint.Style.FILL
             paint.color = android.graphics.Color.parseColor("#FF4D4F")
