@@ -21,7 +21,7 @@ class ChatApi {
     final m = (raw ?? '').toString().trim();
     if (m.isEmpty) return 'deepseek-v4-pro';
     final low = m.toLowerCase();
-    if (low == 'deepseek-v4.1-flash' || low == 'deepseek-chat' || low == 'deepseek-v3' || low == 'deepseek-v3.1') return 'deepseek-flash';
+    if (low == 'deepseek-v4.1-flash' || low == 'deepseek-v4-flash' || low == 'deepseek-v4-flash-vision-exp' || low == 'deepseek-chat' || low == 'deepseek-v3' || low == 'deepseek-v3.1') return 'deepseek-flash';
     if (low == 'deepseek-v4.1-pro' || low == 'deepseek-reasoner') return 'deepseek-v4-pro';
     return m;
   }

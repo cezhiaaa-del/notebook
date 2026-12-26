@@ -350,7 +350,7 @@ class _ModelSettingsState extends State<_ModelSettings> {
     final s = widget.store.settings;
     _base = TextEditingController(text: (s['baseUrl'] ?? 'https://api.deepseek.com/v1').toString());
     final rawModel = (s['model'] ?? 'deepseek-v4-pro').toString();
-    final fixedModel = rawModel == 'deepseek-v4.1-flash' ? 'deepseek-flash' : (rawModel == 'deepseek-v4.1-pro' ? 'deepseek-v4-pro' : rawModel);
+    final fixedModel = (rawModel == 'deepseek-v4.1-flash' || rawModel == 'deepseek-v4-flash' || rawModel == 'deepseek-v4-flash-vision-exp') ? 'deepseek-flash' : (rawModel == 'deepseek-v4.1-pro' ? 'deepseek-v4-pro' : rawModel);
     if (fixedModel != rawModel) s['model'] = fixedModel;
     _model = TextEditingController(text: fixedModel);
     _key = TextEditingController(text: (s['apiKey'] ?? '').toString());
@@ -375,7 +375,7 @@ class _ModelSettingsState extends State<_ModelSettings> {
     final s = widget.store.settings;
     s['baseUrl'] = _base.text.trim();
     var mm = _model.text.trim();
-    if (mm == 'deepseek-v4.1-flash') mm = 'deepseek-flash';
+    if (mm == 'deepseek-v4.1-flash' || mm == 'deepseek-v4-flash' || mm == 'deepseek-v4-flash-vision-exp') mm = 'deepseek-flash';
     if (mm == 'deepseek-v4.1-pro') mm = 'deepseek-v4-pro';
     s['model'] = mm.isEmpty ? 'deepseek-v4-pro' : mm;
     s['apiKey'] = _key.text.trim();
@@ -396,7 +396,45 @@ class _ModelSettingsState extends State<_ModelSettings> {
       onSave: _save,
       children: [
         _Field(label: '接口地址（OpenAI 兼容）', child: TextField(controller: _base, decoration: _deco(theme: _th), keyboardType: TextInputType.url)),
-        _Field(label: '模型', child: TextField(controller: _model, decoration: _deco(theme: _th))),
+        _Field(
+          label: '模型（可点右侧箭头选择，也可手动输入）',
+          child: TextField(
+            controller: _model,
+            decoration: _deco(theme: _th).copyWith(
+              suffixIcon: PopupMenuButton<String>(
+                icon: const Icon(Icons.expand_more, size: 22),
+                tooltip: '选择模型',
+                onSelected: (v) {
+                  setState(() => _model.text = v);
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem<String>(
+                    value: 'deepseek-flash',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('deepseek-flash'),
+                        Text('DeepSeek V4.1 Flash · 快、便宜，支持图片', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem<String>(
+                    value: 'deepseek-v4-pro',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('deepseek-v4-pro'),
+                        Text('DeepSeek V4 Pro · 更强，不支持图片', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
         _Field(
           label: 'API Key',
           hint: '只保存在这台手机的应用目录里',
